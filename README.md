@@ -1,0 +1,167 @@
+# Grocery Budget Meal Planner
+
+A mobile app that plans a week of breakfasts, lunches and dinners for a household
+**within a grocery budget**, using **live prices from the user's nearby Kroger store**,
+while hitting each person's calorie target and respecting dietary restrictions.
+
+> **Status: Phase 1 of 4 (foundation).** The data model, curated recipes, Kroger
+> integration with a daily price cache, and the REST API are done and tested. The
+> planner (Phase 2), mobile screens (Phase 3) and TikTok credits, deployment and
+> results (Phase 4) come next. Screenshots, a demo GIF and measured planner results
+> will be added here as those phases land.
+
+## What it does (target for v1)
+
+- Each week the user enters a budget and their household (each person's daily
+  calorie target and dietary restrictions).
+- The planner suggests 21 meals that stay **at or under budget**, land close to the
+  household's calorie target, scale servings to the household, **reuse ingredients**
+  across meals, buy **whole packages**, and count **pantry staples once**.
+- Users can swap any meal while seeing a running "budget left" and "calories planned".
+- Output: a week at a glance and a shopping list grouped by store section with
+  per-item Kroger prices.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph Phone
+    M[Expo / React Native app]
+  end
+  subgraph Server["API server (Node + TypeScript)"]
+    A[Express REST API] --> RS[RecipeSource interface]
+    A --> PS[PriceService]
+    PS --> PC[(price_cache)]
+    PS --> KC[KrogerClient interface]
+    RS --> DB[(PostgreSQL)]
+    PC --- DB
+  end
+  KC -->|live mode, OAuth2 client credentials| K[Kroger public API]
+  KC -.->|mock mode| F[Built-in sample stores and prices]
+  M -->|HTTPS, no secrets| A
+  CORE[packages/core: diet rules, cost model, planner] -.used by.-> A
+  CORE -.used by.-> M
+```
+
+- **The Kroger client secret lives only on the server.** The app talks to our API.
+- **`packages/core`** is pure TypeScript with no I/O: diet rules, the package-aware
+  cost model, and (in Phase 2) the planner. It is shared by the API and the app and
+  is the most heavily tested code.
+- **`KrogerClient`** has a live implementation and a mock one with the same
+  interface, so everything runs and is testable before credentials exist.
+- **`RecipeSource`** is the pluggable recipe interface. Today only our curated
+  database implements it; a Spoonacular-backed source could be added beside it.
+
+```
+apps/
+  api/            REST API, migrations, seed data, Kroger integration
+  mobile/         Expo app (Phase 3)
+packages/
+  core/           Shared domain logic (no I/O)
+docs/             Design notes and how-tos
+```
+
+## Key design decisions
+
+| Decision                                                    | Why                                                                                                                                                                        |
+| ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Money stored as integer cents                               | Summing many float prices drifts; cents are exact.                                                                                                                         |
+| Recipe quantities in the product's own unit (g, ml or each) | Turns "how many packages?" into one division and a ceiling, with no unit-conversion bugs.                                                                                  |
+| Diet tags derived from ingredient allergens                 | Recipes can't be mislabelled: adding bacon automatically makes a recipe not vegetarian and not pork-free.                                                                  |
+| Shared meals must suit everyone                             | One meal per slot for the household keeps cooking realistic and the planner tractable.                                                                                     |
+| Substitutes can't add allergens                             | Enforced by a test, so a stock-out can never break someone's diet.                                                                                                         |
+| Read-through price cache, 24 h TTL per store                | Each product is fetched at most once a day per store, far below Kroger's limit of 10,000 product calls a day. If Kroger is down, older prices are served and marked stale. |
+| Oats and soy sauce treated as containing gluten             | Most aren't certified gluten-free; erring safe matters for celiac users.                                                                                                   |
+
+## Running locally
+
+Requirements: Node 22, pnpm 10, and PostgreSQL 16 (Docker or a local install).
+
+```bash
+pnpm install
+
+# 1. Start Postgres (or use your own and set DATABASE_URL)
+docker compose up -d
+
+# 2. Configure the API (mock Kroger mode works with no credentials)
+cp apps/api/.env.example apps/api/.env
+
+# 3. Create tables and load the 85 products and 60 recipes
+pnpm db:seed
+
+# 4. Start the API on http://localhost:3000
+pnpm dev:api
+```
+
+Try it:
+
+```bash
+curl localhost:3000/health
+curl "localhost:3000/stores?zip=45202"
+curl "localhost:3000/recipes?mealType=dinner&diets=vegetarian,gluten-free"
+curl "localhost:3000/recipes/lentil-soup"
+curl "localhost:3000/prices?locationId=MOCK-001&productIds=avocado,spinach-baby"
+# What one recipe costs at a store, in whole packages:
+curl "localhost:3000/recipes/turkey-chili/cost?locationId=MOCK-001&servings=8"
+# MOCK-002 has gaps: kale isn't carried (spinach substitutes), avocados are out of stock (flagged)
+curl "localhost:3000/recipes/black-bean-tacos/cost?locationId=MOCK-002"
+```
+
+### Switching to live Kroger prices
+
+1. Register an app at [developer.kroger.com](https://developer.kroger.com) (Production
+   environment) with access to the Products and Locations APIs.
+2. In `apps/api/.env` set `KROGER_MODE=live`, `KROGER_CLIENT_ID` and
+   `KROGER_CLIENT_SECRET`. `.env` is git-ignored; never commit it.
+3. Map our products to real Kroger products, with a human check:
+   ```bash
+   pnpm --filter @meal-planner/api kroger:map suggest <locationId>
+   # edit apps/api/product-mapping.json: set "chosen" for each product
+   pnpm --filter @meal-planner/api kroger:map apply
+   ```
+   Until a product is mapped, live mode reports it as `unmapped`.
+
+## API (Phase 1)
+
+| Method and path                                  | Description                                                                                                           |
+| ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| `GET /health`                                    | Status and Kroger mode                                                                                                |
+| `GET /stores?zip=45202&limit=10`                 | Kroger-family stores near a ZIP code                                                                                  |
+| `GET /recipes?mealType=&diets=a,b&trending=true` | Recipe summaries with derived diet tags                                                                               |
+| `GET /recipes/:id`                               | Full recipe: ingredients, steps, nutrition per serving, creator credit                                                |
+| `GET /prices?locationId=&productIds=a,b`         | Prices at a store with status `ok`, `substituted`, `unavailable` or `unmapped`, plus `fetchedAt` and `stale`          |
+| `GET /recipes/:id/cost?locationId=&servings=`    | Cost to cook a recipe: whole packages, staples once, substitutes applied, unavailable items flagged, and `pricesAsOf` |
+
+## Testing
+
+```bash
+pnpm lint        # ESLint + Prettier
+pnpm typecheck   # strict TypeScript across the workspace
+TEST_DATABASE_URL=postgres://planner:planner@localhost:5432/meal_planner_test pnpm test
+```
+
+205 tests today: cost model and diet rules in `core`, the price cache and substitution
+logic, the live Kroger client against a scripted fake (auth, token refresh, batching,
+response parsing), seed data validation (every ingredient mapped, calories consistent
+with macros, diet coverage), and HTTP integration tests against real Postgres. Without
+`TEST_DATABASE_URL` the integration suite is skipped. GitHub Actions runs everything on
+every push.
+
+Recipe coverage per diet (`pnpm --filter @meal-planner/api recipes:coverage`):
+
+| Diet           | Breakfast | Lunch | Dinner |
+| -------------- | --------- | ----- | ------ |
+| (none)         | 15        | 20    | 25     |
+| vegetarian     | 12        | 13    | 8      |
+| vegan          | 3         | 5     | 4      |
+| gluten-free    | 6         | 8     | 13     |
+| dairy-free     | 6         | 9     | 17     |
+| nut-free       | 12        | 19    | 25     |
+| pork-free      | 14        | 20    | 24     |
+| shellfish-free | 15        | 20    | 23     |
+
+## Recipes and credits
+
+Recipes are written in our own words with nutrition per serving estimated from USDA
+FoodData Central. See [docs/adding-recipes.md](docs/adding-recipes.md) to add one,
+including TikTok-credited recipes.
