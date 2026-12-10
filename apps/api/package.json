@@ -1,0 +1,32 @@
+{
+  "name": "@meal-planner/api",
+  "version": "0.1.0",
+  "private": true,
+  "description": "REST API: recipes, Kroger store and price lookup with a daily price cache.",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "dev": "tsx watch src/index.ts",
+    "start": "node dist/index.js",
+    "test": "jest --runInBand",
+    "db:migrate": "tsx src/db/migrate.ts",
+    "db:seed": "tsx seed/seed.ts",
+    "kroger:map": "tsx scripts/map-products.ts",
+    "recipes:coverage": "tsx scripts/diet-coverage.ts"
+  },
+  "dependencies": {
+    "@meal-planner/core": "workspace:*",
+    "dotenv": "^16.6.1",
+    "express": "^5.3.0",
+    "pg": "^8.23.1",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/pg": "^8.23.1",
+    "@types/supertest": "^6.0.3",
+    "supertest": "^7.3.2",
+    "tsx": "^4.23.15"
+  }
+}

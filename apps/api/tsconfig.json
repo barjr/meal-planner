@@ -1,0 +1,12 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["jest", "node"],
+    "baseUrl": ".",
+    "paths": {
+      "@meal-planner/core": ["../../packages/core/src"]
+    },
+    "noEmit": true
+  },
+  "include": ["src", "test", "seed", "scripts"]
+}

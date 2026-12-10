@@ -1,0 +1,31 @@
+import 'dotenv/config';
+import { z } from 'zod';
+
+const schema = z
+  .object({
+    NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    PORT: z.coerce.number().int().positive().default(3000),
+    DATABASE_URL: z.string().url(),
+    /** "mock" serves fixture stores and prices so everything runs without Kroger credentials. */
+    KROGER_MODE: z.enum(['mock', 'live']).default('mock'),
+    KROGER_CLIENT_ID: z.string().optional(),
+    KROGER_CLIENT_SECRET: z.string().optional(),
+    KROGER_BASE_URL: z.string().url().default('https://api.kroger.com/v1'),
+    PRICE_TTL_HOURS: z.coerce.number().positive().default(24),
+  })
+  .refine((c) => c.KROGER_MODE === 'mock' || (c.KROGER_CLIENT_ID && c.KROGER_CLIENT_SECRET), {
+    message: 'KROGER_CLIENT_ID and KROGER_CLIENT_SECRET are required when KROGER_MODE=live',
+  });
+
+export type Config = z.infer<typeof schema>;
+
+export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
+  const result = schema.safeParse(env);
+  if (!result.success) {
+    const issues = result.error.issues.map(
+      (i) => `  - ${i.path.join('.') || 'config'}: ${i.message}`,
+    );
+    throw new Error(`Invalid configuration:\n${issues.join('\n')}`);
+  }
+  return result.data;
+}
