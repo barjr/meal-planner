@@ -83,7 +83,8 @@ export function buildShoppingList(
       packages,
       unitPriceCents: price?.priceCents ?? null,
       lineTotalCents: lineTotal,
-      leftoverFraction: product.isStaple || bought === 0 ? 0 : Math.max(0, (bought - quantity) / bought),
+      leftoverFraction:
+        product.isStaple || bought === 0 ? 0 : Math.max(0, (bought - quantity) / bought),
       isStaple: product.isStaple,
       usedBy: [...usedBy].sort(),
     });
@@ -98,7 +99,9 @@ export function buildShoppingList(
 }
 
 /** Lines grouped by store section, in the order of STORE_SECTIONS (a typical store walk). */
-export function groupBySection(lines: readonly ShoppingListLine[]): Map<StoreSection, ShoppingListLine[]> {
+export function groupBySection(
+  lines: readonly ShoppingListLine[],
+): Map<StoreSection, ShoppingListLine[]> {
   const groups = new Map<StoreSection, ShoppingListLine[]>();
   for (const line of lines) {
     const group = groups.get(line.section) ?? [];

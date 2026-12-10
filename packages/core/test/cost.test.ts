@@ -25,7 +25,13 @@ const products = new Map<string, Product>(
     product({ id: 'spinach', packageSize: 142, section: 'produce' }),
     product({ id: 'onions', packageSize: 6, unit: 'each', section: 'produce' }),
     product({ id: 'rice', packageSize: 907, section: 'grains-pasta' }),
-    product({ id: 'olive-oil', packageSize: 500, unit: 'ml', section: 'spices-oils', isStaple: true }),
+    product({
+      id: 'olive-oil',
+      packageSize: 500,
+      unit: 'ml',
+      section: 'spices-oils',
+      isStaple: true,
+    }),
     product({ id: 'chicken', packageSize: 680, section: 'meat-seafood' }),
   ].map((p) => [p.id, p]),
 );
@@ -62,8 +68,16 @@ describe('packagesNeeded', () => {
 });
 
 describe('buildShoppingList', () => {
-  const saladA = { id: 'salad-a', servings: 2, ingredients: [ing('spinach', 80), ing('olive-oil', 15)] };
-  const saladB = { id: 'salad-b', servings: 2, ingredients: [ing('spinach', 60), ing('olive-oil', 15)] };
+  const saladA = {
+    id: 'salad-a',
+    servings: 2,
+    ingredients: [ing('spinach', 80), ing('olive-oil', 15)],
+  };
+  const saladB = {
+    id: 'salad-b',
+    servings: 2,
+    ingredients: [ing('spinach', 60), ing('olive-oil', 15)],
+  };
 
   it('shares one bag of spinach across two recipes', () => {
     const list = buildShoppingList(
@@ -115,7 +129,11 @@ describe('buildShoppingList', () => {
   });
 
   it('reports unpriced products and leaves them out of the total', () => {
-    const dinner = { id: 'dinner', servings: 4, ingredients: [ing('chicken', 500), ing('rice', 300)] };
+    const dinner = {
+      id: 'dinner',
+      servings: 4,
+      ingredients: [ing('chicken', 500), ing('rice', 300)],
+    };
     const list = buildShoppingList([{ recipe: dinner, servings: 4 }], products, prices);
     expect(list.unpricedProductIds).toEqual(['chicken']);
     expect(list.totalCents).toBe(199);
@@ -139,7 +157,12 @@ describe('buildShoppingList', () => {
     const dinner = {
       id: 'dinner',
       servings: 2,
-      ingredients: [ing('rice', 100), ing('olive-oil', 10), ing('chicken', 300), ing('spinach', 50)],
+      ingredients: [
+        ing('rice', 100),
+        ing('olive-oil', 10),
+        ing('chicken', 300),
+        ing('spinach', 50),
+      ],
     };
     const list = buildShoppingList([{ recipe: dinner, servings: 2 }], products, prices);
     expect(list.lines.map((l) => l.section)).toEqual([
