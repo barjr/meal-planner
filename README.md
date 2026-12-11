@@ -100,6 +100,30 @@ calorie accuracy; with $68 or more, 100% fit with 97.3% accuracy. Snacks raised
 accuracy from 76.3% when everyone ate only one serving of three meals. Plans that fit
 come in 16.0% under budget on average.
 
+## Measured results
+
+Every number below comes from a script in this repo with fixed seeds, so anyone can
+re-run it and compare versions. The planner and savings scripts use the same 300 random
+households. Measured on commit `0175ee9` (snacks sized to each person's target).
+
+| What                                     | Result                                                                     | Reproduce                                 |
+| ---------------------------------------- | -------------------------------------------------------------------------- | ----------------------------------------- |
+| Plans within budget                      | **90.7%** (greedy alone 76.3%, random diet-safe week 33.0%)                | `pnpm measure:planner`                    |
+| Calorie accuracy                         | **91.4%** (greedy alone 87.4%, random week 70.0%)                          | `pnpm measure:planner`                    |
+| Perishable waste, share of spend         | **9.6%** (greedy alone 12.3%, random week 26.8%)                           | `pnpm measure:planner`, `measure:savings` |
+| Saving vs. buying recipe by recipe       | **50.5%**, $119 a week for the average household                           | `pnpm measure:savings`                    |
+| Error avoided by whole-package pricing   | Per-serving costing would understate the bill by **30.2%** ($32 a week)    | `pnpm measure:savings`                    |
+| Kroger requests saved by the price cache | **97.4%** fewer (1,446 to 38 over a simulated month of daily use)          | `BENCH_DATABASE_URL=… pnpm measure:api`   |
+| API latency, warm cache                  | Plan a week p50 149 ms / p95 498 ms; swap or re-price p50 8 ms / p95 10 ms | `BENCH_DATABASE_URL=… pnpm measure:api`   |
+| Tests and coverage                       | **359 tests**, 96.7% line coverage (planner and cost model 100%)           | `TEST_DATABASE_URL=… pnpm measure:tests`  |
+
+Full tables and method: [planner](docs/planner-results.md),
+[savings and price accuracy](docs/measurements/savings.md),
+[API and cache](docs/measurements/api.md), [tests](docs/measurements/tests.md).
+`measure:api` wipes the database it is given, so point it at a scratch database
+(for example `postgres://planner:planner@localhost:5432/meal_planner_bench`). It uses
+mock Kroger mode and no Kroger quota.
+
 ## Running locally
 
 Requirements: Node 22, pnpm 10, and PostgreSQL 16 (Docker or a local install).
@@ -195,7 +219,7 @@ pnpm typecheck   # strict TypeScript across the workspace
 TEST_DATABASE_URL=postgres://planner:planner@localhost:5432/meal_planner_test pnpm test
 ```
 
-359 tests today: the planner, cost model and diet rules in `core`, the price cache and substitution
+359 tests today (96.7% line coverage; `pnpm measure:tests` prints the breakdown): the planner, cost model and diet rules in `core`, the price cache and substitution
 logic, the live Kroger client against a scripted fake (auth, token refresh, batching,
 response parsing), seed data validation (every ingredient mapped, calories consistent
 with macros, diet coverage), HTTP integration tests against real Postgres, and mobile
