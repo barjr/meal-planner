@@ -20,6 +20,7 @@ import {
   SpoonacularError,
   type DiscoverSource,
 } from './discover/spoonacular';
+import { cartRouter, type CartDeps } from './cart/routes';
 import { KrogerApiError, type KrogerClient } from './kroger';
 import { loadStoreCatalog, type StoreCatalog } from './plans/plannerInput';
 import type { PriceService } from './prices/priceService';
@@ -33,6 +34,8 @@ export interface AppDeps {
   krogerMode: 'mock' | 'live';
   /** Spoonacular recipe search for the Discover tab; optional. */
   discover?: DiscoverSource;
+  /** Kroger sign-in and add-to-cart; optional. */
+  cart?: Pick<CartDeps, 'customer' | 'sessions' | 'redirectUri'>;
 }
 
 const csv = <T extends z.ZodTypeAny>(item: T) =>
@@ -364,6 +367,9 @@ export function createApp(deps: AppDeps): express.Express {
       res.json({ recipe });
     }),
   );
+  if (deps.cart) {
+    app.use(cartRouter({ ...deps.cart, products: deps.products, krogerMode: deps.krogerMode }));
+  }
 
   app.use((_req, res) => {
     res.status(404).json({ error: 'Not found' });

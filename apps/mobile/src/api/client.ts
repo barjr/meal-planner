@@ -1,6 +1,7 @@
 import Constants from 'expo-constants';
 import type { DietTag } from '@meal-planner/core';
 import type {
+  CartResult,
   DiscoverRecipe,
   DiscoverSummary,
   PlanRequest,
@@ -82,6 +83,24 @@ export function createApi(baseUrl: string = apiBaseUrl(), fetchFn: FetchFn = fet
     },
     getDiscoverRecipe: (id: number) =>
       request<{ recipe: DiscoverRecipe }>(`/discover/${id}`).then((r) => r.recipe),
+
+    // Kroger sign-in and cart. The session id is a bearer secret for our server only;
+    // Kroger's own tokens never reach the phone.
+    krogerConnectUrl: (returnTo: string) =>
+      `${baseUrl}/kroger/connect?${new URLSearchParams({ returnTo }).toString()}`,
+    exchangeKrogerCode: (code: string) =>
+      post<{ sessionId: string }>('/kroger/session', { code }).then((r) => r.sessionId),
+    signOutKroger: (sessionId: string) =>
+      request<unknown>('/kroger/session', {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${sessionId}` },
+      }).catch(() => undefined),
+    addToCart: (sessionId: string, items: Array<{ productId: string; quantity: number }>) =>
+      request<CartResult>('/cart', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${sessionId}` },
+        body: JSON.stringify({ items, modality: 'PICKUP' }),
+      }),
   };
 }
 
