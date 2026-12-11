@@ -107,6 +107,15 @@ export function createApp(deps: AppDeps): express.Express {
   const app = express();
   app.disable('x-powered-by');
   app.use(express.json({ limit: '50kb' }));
+  // The phone app doesn't need CORS, but the Expo web preview runs on another origin.
+  // The API serves no secrets or cookies, so any origin may read it.
+  app.use((req, res, next) => {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    if (req.method === 'OPTIONS') return void res.sendStatus(204);
+    next();
+  });
 
   app.get('/health', (_req, res) => {
     res.json({ ok: true, krogerMode: deps.krogerMode });
@@ -138,7 +147,17 @@ export function createApp(deps: AppDeps): express.Express {
     route(async (req, res) => {
       const recipe = await deps.recipes.get(String(req.params.id));
       if (!recipe) return res.status(404).json({ error: 'Recipe not found' });
-      res.json({ recipe });
+      const products = await deps.products.byIds(recipe.ingredients.map((i) => i.productId));
+      const nameOf = new Map(products.map((p) => [p.id, p.name]));
+      res.json({
+        recipe: {
+          ...recipe,
+          ingredients: recipe.ingredients.map((i) => ({
+            ...i,
+            name: nameOf.get(i.productId) ?? i.productId,
+          })),
+        },
+      });
     }),
   );
 

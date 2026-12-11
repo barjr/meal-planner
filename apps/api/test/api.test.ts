@@ -57,6 +57,11 @@ describeDb('API (integration)', () => {
     await pool?.end();
   });
 
+  it('allows cross-origin reads for the Expo web preview', async () => {
+    const res = await request(app).options('/plans').expect(204);
+    expect(res.headers['access-control-allow-origin']).toBe('*');
+  });
+
   it('reports health and Kroger mode', async () => {
     const res = await request(app).get('/health').expect(200);
     expect(res.body).toEqual({ ok: true, krogerMode: 'mock' });
@@ -107,7 +112,12 @@ describeDb('API (integration)', () => {
     it('returns a full recipe with ordered ingredients', async () => {
       const res = await request(app).get('/recipes/lentil-soup').expect(200);
       const seeded = seedRecipes.find((r) => r.id === 'lentil-soup')!;
-      expect(res.body.recipe.ingredients).toEqual(seeded.ingredients);
+      expect(
+        res.body.recipe.ingredients.map(({ name: _name, ...rest }: { name: string }) => rest),
+      ).toEqual(seeded.ingredients);
+      expect(res.body.recipe.ingredients[0].name).toBe(
+        seedProducts.find((p) => p.id === 'lentils-dry')!.name,
+      );
       expect(res.body.recipe.steps).toEqual(seeded.steps);
       expect(res.body.recipe.dietTags).toContain('vegan');
     });
