@@ -2,12 +2,13 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { formatCents, MEAL_TYPES, type MealType } from '@meal-planner/core';
 import { useRouter } from 'expo-router';
 import { useState, type ComponentProps } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { Meal } from '../api/types';
 import { Odometer } from '../components/Odometer';
 import { TotalsBar } from '../components/TotalsBar';
 import { Badge, Banner, Button, Card, EmptyState } from '../components/ui';
 import { isProfileComplete, useApp } from '../state/AppState';
+import { spoonacularIdOf } from '../state/discoverPlan';
 import { colors, DAY_NAMES, fonts, radius, space, text } from '../theme';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
@@ -102,6 +103,7 @@ function MealRow({
         <View style={styles.mealLabelRow}>
           <Text style={text.overline}>{MEAL_LABELS[meal.meal]}</Text>
           {meal.isLeftover && <Badge label="Leftovers" />}
+          {spoonacularIdOf(meal.recipeId) !== null && <Badge label="Discover" tone="primary" />}
         </View>
         <Text style={styles.mealName}>{meal.name}</Text>
         <Text style={text.muted}>
@@ -117,7 +119,7 @@ function MealRow({
 
 export function WeekScreen() {
   const router = useRouter();
-  const { state, api, setPlan, planRequest } = useApp();
+  const { state, api, setPlan, planRequest, restorePlan } = useApp();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Open on today's weekday; the choice stays put while you swap meals and come back.
@@ -154,6 +156,30 @@ export function WeekScreen() {
     );
   }
 
+  if (!current && state.pendingSelection) {
+    return (
+      <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={{ flexGrow: 1 }}
+      >
+        {state.restoreError ? (
+          <EmptyState
+            title="Couldn't update your week"
+            body="Weeks with Discover recipes are priced again each time you open the app."
+          >
+            <Banner tone="danger">{state.restoreError}</Banner>
+            <Button label="Try again" onPress={() => void restorePlan()} />
+            <Button label="Plan a new week" variant="secondary" onPress={generate} busy={busy} />
+          </EmptyState>
+        ) : (
+          <EmptyState title="Updating your week" body="Getting today's prices for your recipes.">
+            <ActivityIndicator color={colors.primary} />
+          </EmptyState>
+        )}
+      </ScrollView>
+    );
+  }
+
   if (!current) {
     return (
       <ScrollView
@@ -171,7 +197,7 @@ export function WeekScreen() {
     );
   }
 
-  const { plan, warnings = [] } = current;
+  const { plan, warnings = [], notPriced = [] } = current;
   return (
     // The totals card is the first child of the scroll view and sticks to the top, and
     // automatic content insets keep everything below the navigation header.
@@ -196,6 +222,13 @@ export function WeekScreen() {
         )}
         {warnings.map((w) => (
           <Banner key={w}>{w}</Banner>
+        ))}
+        {notPriced.map((n) => (
+          <Banner key={n.recipeId}>
+            Not in the total for {n.name}: {n.ingredients.join(', ')}. We couldn't find{' '}
+            {n.ingredients.length === 1 ? 'it' : 'them'} at your store, so buy{' '}
+            {n.ingredients.length === 1 ? 'it' : 'them'} separately.
+          </Banner>
         ))}
         {error && <Banner tone="danger">{error}</Banner>}
 
