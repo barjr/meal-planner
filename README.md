@@ -48,8 +48,10 @@ flowchart LR
   is the most heavily tested code.
 - **`KrogerClient`** has a live implementation and a mock one with the same
   interface, so everything runs and is testable before credentials exist.
-- **`RecipeSource`** is the pluggable recipe interface. Today only our curated
-  database implements it; a Spoonacular-backed source could be added beside it.
+- **`RecipeSource`** is the pluggable recipe interface for the planner. Our curated
+  database implements it. Spoonacular recipes come through a separate
+  **`DiscoverSource`** for browsing, because Spoonacular's terms don't allow storing
+  the ingredients and nutrition the planner needs.
 
 ```
 apps/
@@ -197,6 +199,18 @@ Your phone and computer need to be on the same Wi-Fi. Details in
    size before applying. Until a product is mapped, live mode reports it as `unmapped`.
    The shopping list shows each item's price per unit so shoppers can compare on the shelf.
 
+### Turning on the Discover tab (Spoonacular)
+
+1. Get an API key at [spoonacular.com/food-api](https://spoonacular.com/food-api). The
+   free plan gives 50 points a day, roughly 40 searches or recipe views.
+2. Add `SPOONACULAR_API_KEY=...` to `apps/api/.env` and restart the API. The key stays
+   on the server; the app only talks to our API.
+
+Without a key, Discover says it isn't set up. Spoonacular's terms allow storing only a
+recipe's id, title and image URL, so recipes are fetched live every time, saved
+recipes keep just those three fields, each recipe credits and links its original
+site, and the app links back to Spoonacular as the free plan requires.
+
 ## API
 
 | Method and path                                  | Description                                                                                                                                                                                                        |
@@ -210,6 +224,8 @@ Your phone and computer need to be on the same Wi-Fi. Details in
 | `POST /plans`                                    | Plan a week. Body: `locationId`, `budgetCents`, `members` (`name`, `dailyCalories`, `restrictions`), optional `ownedStaples` and `seed`. Returns meals, calories per person and a shopping list grouped by section |
 | `POST /plans/evaluate`                           | Re-score a user-edited plan (`selection`)                                                                                                                                                                          |
 | `POST /plans/swap-options`                       | Every recipe for one slot with the resulting cost, budget left and calories; over-budget options are flagged, not hidden                                                                                           |
+| `GET /discover?query=&diets=&offset=`            | Search Spoonacular recipes (10 per page), filtered by diet tags. 503 when no key is set                                                                                                                            |
+| `GET /discover/:id`                              | One Spoonacular recipe, fetched live: servings, calories per serving, ingredients, steps, source name and link                                                                                                     |
 
 ## Testing
 
@@ -219,7 +235,7 @@ pnpm typecheck   # strict TypeScript across the workspace
 TEST_DATABASE_URL=postgres://planner:planner@localhost:5432/meal_planner_test pnpm test
 ```
 
-359 tests today (96.7% line coverage; `pnpm measure:tests` prints the breakdown): the planner, cost model and diet rules in `core`, the price cache and substitution
+375 tests today: the planner, cost model and diet rules in `core`, the price cache and substitution
 logic, the live Kroger client against a scripted fake (auth, token refresh, batching,
 response parsing), seed data validation (every ingredient mapped, calories consistent
 with macros, diet coverage), HTTP integration tests against real Postgres, and mobile

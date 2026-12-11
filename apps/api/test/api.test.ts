@@ -6,6 +6,7 @@ import type { Pool } from 'pg';
 import request from 'supertest';
 import { seed } from '../seed/seed';
 import { createApp } from '../src/app';
+import { PgSessionStore } from '../src/cart/sessions';
 import { migrate } from '../src/db/migrate';
 import { createPool } from '../src/db/pool';
 import { MockKrogerClient } from '../src/kroger/mockClient';
@@ -331,6 +332,22 @@ describeDb('API (integration)', () => {
         .set('Content-Type', 'application/json')
         .send('{bad json')
         .expect(400);
+    });
+  });
+
+  describe('Kroger sessions in Postgres', () => {
+    it('stores tokens under a hashed id, updates and deletes them', async () => {
+      const store = new PgSessionStore(pool);
+      const tokens = { accessToken: 'a', refreshToken: 'r', expiresAt: 1_800_000_000_000 };
+      const id = await store.create(tokens);
+      expect(await store.get(id)).toEqual(tokens);
+      const { rows } = await pool.query('SELECT id_hash FROM kroger_sessions');
+      expect(rows.map((r) => r.id_hash)).not.toContain(id);
+      await store.update(id, { ...tokens, accessToken: 'b' });
+      expect((await store.get(id))!.accessToken).toBe('b');
+      await store.delete(id);
+      expect(await store.get(id)).toBeNull();
+      expect(await store.get('unknown')).toBeNull();
     });
   });
 });

@@ -1,6 +1,8 @@
 import { formatCents, formatUnitPrice, type StoreSection } from '@meal-planner/core';
 import { SectionList, StyleSheet, Text, View } from 'react-native';
 import type { ShoppingLine } from '../api/types';
+import { KrogerCartButton } from '../components/KrogerCartButton';
+import { Odometer } from '../components/Odometer';
 import { Banner, EmptyState } from '../components/ui';
 import { useApp } from '../state/AppState';
 import { colors, fonts, radius, space, text } from '../theme';
@@ -106,9 +108,11 @@ export function ShoppingScreen() {
             <Text style={text.muted}>
               Estimated total · {itemCount} {itemCount === 1 ? 'item' : 'items'}
             </Text>
-            <Text style={styles.total} testID="shopping-total">
-              {formatCents(plan.shoppingList.totalCents)}
-            </Text>
+            <Odometer
+              testID="shopping-total"
+              value={formatCents(plan.shoppingList.totalCents)}
+              style={styles.total}
+            />
             <Text style={text.muted}>
               {state.profile.store?.name ?? 'Your store'}
               {asOf
@@ -116,6 +120,13 @@ export function ShoppingScreen() {
                 : ''}
             </Text>
           </View>
+          <KrogerCartButton
+            items={plan.shoppingList.sections.flatMap((s) =>
+              s.lines
+                .filter((l) => !isOwned(l))
+                .map((l) => ({ productId: l.productId, quantity: l.packages })),
+            )}
+          />
           <Text style={[text.muted, { paddingHorizontal: 4 }]}>
             Prices per oz or item help you compare other sizes and brands on the shelf.
           </Text>

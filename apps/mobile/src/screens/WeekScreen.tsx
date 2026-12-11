@@ -1,22 +1,37 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { formatCents, MEAL_TYPES, type MealType } from '@meal-planner/core';
 import { useRouter } from 'expo-router';
-import { useRef, useState, type ComponentProps } from 'react';
-import {
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-  type ScrollViewInstance,
-} from 'react-native';
+import { useState, type ComponentProps } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { Meal } from '../api/types';
+import { Odometer } from '../components/Odometer';
 import { TotalsBar } from '../components/TotalsBar';
 import { Badge, Banner, Button, Card, EmptyState } from '../components/ui';
 import { isProfileComplete, useApp } from '../state/AppState';
 import { colors, DAY_NAMES, fonts, radius, space, text } from '../theme';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
+
+const DAY_FULL_NAMES = [
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+  'Sunday',
+];
+
+/** The dates of this week, Monday first, in the device's local time zone. */
+export function weekDates(now: Date = new Date()): Date[] {
+  const monday = now.getDate() - todayIndex(now);
+  return [0, 1, 2, 3, 4, 5, 6].map((d) => new Date(now.getFullYear(), now.getMonth(), monday + d));
+}
+
+/** The plan's day index (0 = Monday) for a date, today by default. */
+export function todayIndex(date: Date = new Date()): number {
+  return (date.getDay() + 6) % 7;
+}
 
 const MEAL_LABELS: Record<MealType, string> = {
   breakfast: 'Breakfast',
@@ -105,9 +120,10 @@ export function WeekScreen() {
   const { state, api, setPlan, planRequest } = useApp();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [activeDay, setActiveDay] = useState(0);
-  const scrollRef = useRef<ScrollViewInstance>(null);
-  const dayOffsets = useRef<number[]>([]);
+  // Open on today's weekday; the choice stays put while you swap meals and come back.
+  const today = todayIndex();
+  const [activeDay, setActiveDay] = useState(today);
+  const dates = weekDates();
   const current = state.plan;
 
   async function generate() {
@@ -120,13 +136,6 @@ export function WeekScreen() {
     } finally {
       setBusy(false);
     }
-  }
-
-  function jumpTo(day: number) {
-    setActiveDay(day);
-    const y = dayOffsets.current[day];
-    // Leave room for the pinned totals card above the day.
-    if (y !== undefined) scrollRef.current?.scrollTo({ y: Math.max(0, y - 150), animated: true });
   }
 
   if (!isProfileComplete(state.profile)) {
@@ -167,7 +176,6 @@ export function WeekScreen() {
     // The totals card is the first child of the scroll view and sticks to the top, and
     // automatic content insets keep everything below the navigation header.
     <ScrollView
-      ref={scrollRef}
       testID="week-scroll"
       contentInsetAdjustmentBehavior="automatic"
       stickyHeaderIndices={[0]}
@@ -193,9 +201,10 @@ export function WeekScreen() {
 
         <Card>
           <Text style={text.overline}>Spent this week</Text>
-          <Text style={text.figure}>
-            {formatCents(plan.costCents)} of {formatCents(plan.budgetCents)}
-          </Text>
+          <Odometer
+            value={`${formatCents(plan.costCents)} of ${formatCents(plan.budgetCents)}`}
+            style={text.figure}
+          />
           {plan.members.map((m) => (
             <Text key={m.name} style={text.muted}>
               {m.name}: {snackCount(m.snacksPerDay)} · {m.plannedCalories.toLocaleString('en-US')}{' '}
@@ -207,48 +216,64 @@ export function WeekScreen() {
         <View style={styles.days} accessibilityRole="tablist">
           {DAY_NAMES.map((day, d) => {
             const on = d === activeDay;
+            const isToday = d === today;
             return (
               <Pressable
                 key={day}
                 accessibilityRole="tab"
-                accessibilityLabel={`Jump to ${day}`}
+                accessibilityLabel={`Show ${DAY_FULL_NAMES[d]} ${dates[d]!.getDate()}${isToday ? ', today' : ''}`}
                 accessibilityState={{ selected: on }}
-                onPress={() => jumpTo(d)}
-                style={[styles.day, on && styles.dayActive]}
+                onPress={() => setActiveDay(d)}
+                style={[styles.day, isToday && styles.dayToday, on && styles.dayActive]}
               >
-                <Text style={[styles.dayText, on && styles.dayTextActive]}>{day}</Text>
+                <Text
+                  style={[
+                    styles.dayName,
+                    isToday && styles.dayNameToday,
+                    on && styles.dayTextActive,
+                  ]}
+                >
+                  {day}
+                </Text>
+                <Text style={[styles.dayNumber, on && styles.dayTextActive]}>
+                  {dates[d]!.getDate()}
+                </Text>
+                <View
+                  style={[
+                    styles.todayDot,
+                    isToday && { backgroundColor: on ? colors.inkBar : colors.primary },
+                  ]}
+                />
               </Pressable>
             );
           })}
         </View>
 
-        {DAY_NAMES.map((day, d) => (
-          <View
-            key={day}
-            style={styles.daySection}
-            onLayout={(e) => {
-              dayOffsets.current[d] = e.nativeEvent.layout.y;
-            }}
-          >
-            <Text style={styles.dayHeading}>{day}</Text>
-            <View style={styles.dayCard}>
-              {MEAL_TYPES.map((meal, i) => {
-                const m = plan.meals.find((x) => x.day === d && x.meal === meal);
-                // A snack nobody needs (everyone is at their target already) is hidden.
-                if (!m || (meal === 'snack' && m.servings === 0)) return null;
-                return (
-                  <View key={meal} style={i > 0 && styles.divider}>
-                    <MealRow
-                      meal={m}
-                      eaters={meal === 'snack' ? snackEaters(plan.members) : undefined}
-                      onPress={() => router.push(`/swap/${d}/${meal}`)}
-                    />
-                  </View>
-                );
-              })}
-            </View>
+        <View style={styles.daySection}>
+          <View style={styles.dayHeadingRow}>
+            <Text style={styles.dayHeading}>
+              {DAY_FULL_NAMES[activeDay]},{' '}
+              {dates[activeDay]!.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+            </Text>
+            {activeDay === today && <Badge label="Today" tone="primary" />}
           </View>
-        ))}
+          <View style={styles.dayCard}>
+            {MEAL_TYPES.map((meal, i) => {
+              const m = plan.meals.find((x) => x.day === activeDay && x.meal === meal);
+              // A snack nobody needs (everyone is at their target already) is hidden.
+              if (!m || (meal === 'snack' && m.servings === 0)) return null;
+              return (
+                <View key={meal} style={i > 0 && styles.divider}>
+                  <MealRow
+                    meal={m}
+                    eaters={meal === 'snack' ? snackEaters(plan.members) : undefined}
+                    onPress={() => router.push(`/swap/${activeDay}/${meal}`)}
+                  />
+                </View>
+              );
+            })}
+          </View>
+        </View>
 
         <Button label="Plan a new week" variant="secondary" onPress={generate} busy={busy} />
       </View>
@@ -261,7 +286,8 @@ const styles = StyleSheet.create({
   days: { flexDirection: 'row', gap: 6 },
   day: {
     flex: 1,
-    minHeight: 44,
+    minHeight: 60,
+    paddingVertical: 6,
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.borderStrong,
@@ -269,9 +295,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  // Today keeps an emerald outline and dot whether or not it's the selected day.
+  dayToday: { borderColor: colors.primary, borderWidth: 1.5 },
   dayActive: { backgroundColor: colors.text, borderColor: colors.text },
-  dayText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.text },
+  dayName: { fontFamily: fonts.medium, fontSize: 11, color: colors.muted },
+  dayNameToday: { fontFamily: fonts.semibold, color: colors.primary },
+  dayNumber: { fontFamily: fonts.semibold, fontSize: 16, color: colors.text },
   dayTextActive: { color: colors.surface },
+  todayDot: { width: 5, height: 5, borderRadius: 3, marginTop: 2 },
+  dayHeadingRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   daySection: { gap: space.sm },
   dayHeading: {
     fontFamily: fonts.displayBold,
