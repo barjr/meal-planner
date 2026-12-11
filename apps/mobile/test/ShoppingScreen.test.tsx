@@ -8,7 +8,8 @@ describe('ShoppingScreen', () => {
     expect(screen.getByTestId('shopping-total')).toHaveTextContent('$110.00');
     expect(screen.getByText('Produce')).toBeTruthy();
     expect(screen.getByText('Spices & oils')).toBeTruthy();
-    expect(screen.getByText('2 × $3.49')).toBeTruthy();
+    expect(screen.getByText('2 × $3.49 · $0.70/oz')).toBeTruthy();
+    expect(screen.getByText(/compare other sizes and brands/)).toBeTruthy();
     expect(screen.getByText('$6.98')).toBeTruthy();
   });
 

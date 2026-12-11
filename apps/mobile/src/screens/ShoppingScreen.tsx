@@ -1,4 +1,4 @@
-import { formatCents, type StoreSection } from '@meal-planner/core';
+import { formatCents, formatUnitPrice, type StoreSection } from '@meal-planner/core';
 import { SectionList, StyleSheet, Text, View } from 'react-native';
 import type { ShoppingLine } from '../api/types';
 import { Banner } from '../components/ui';
@@ -28,7 +28,7 @@ function Line({ line, owned }: { line: ShoppingLine; owned: boolean }) {
         <Text style={text.muted}>
           {owned
             ? 'Already in your pantry'
-            : `${line.packages} × ${line.unitPriceCents === null ? 'no price' : formatCents(line.unitPriceCents)}`}
+            : `${line.packages} × ${line.unitPriceCents === null ? 'no price' : formatCents(line.unitPriceCents)}${line.pricePerUnit ? ` · ${formatUnitPrice(line.pricePerUnit)}` : ''}`}
         </Text>
       </View>
       <Text style={text.body}>
@@ -74,6 +74,9 @@ export function ShoppingScreen() {
             {asOf
               ? ` · prices as of ${asOf.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`
               : ''}
+          </Text>
+          <Text style={text.muted}>
+            Prices per oz or item help you compare other sizes and brands on the shelf.
           </Text>
           {plan.pricesStale && (
             <Banner>Kroger couldn't be reached, so some prices are from an earlier check.</Banner>

@@ -164,10 +164,14 @@ Your phone and computer need to be on the same Wi-Fi. Details in
 3. Map our products to real Kroger products, with a human check:
    ```bash
    pnpm --filter @meal-planner/api kroger:map suggest <locationId>
-   # edit apps/api/product-mapping.json: set "chosen" for each product
+   # check apps/api/product-mapping.json: "chosen" defaults to the cheapest candidate
    pnpm --filter @meal-planner/api kroger:map apply
    ```
-   Until a product is mapped, live mode reports it as `unmapped`.
+   The script compares up to 10 candidates per product at that store by price per
+   ounce, fluid ounce or item, lists them cheapest first, and picks the cheapest by
+   default (usually the store brand). Check that the chosen size matches our package
+   size before applying. Until a product is mapped, live mode reports it as `unmapped`.
+   The shopping list shows each item's price per unit so shoppers can compare on the shelf.
 
 ## API
 
@@ -191,7 +195,7 @@ pnpm typecheck   # strict TypeScript across the workspace
 TEST_DATABASE_URL=postgres://planner:planner@localhost:5432/meal_planner_test pnpm test
 ```
 
-310 tests today: the planner, cost model and diet rules in `core`, the price cache and substitution
+333 tests today: the planner, cost model and diet rules in `core`, the price cache and substitution
 logic, the live Kroger client against a scripted fake (auth, token refresh, batching,
 response parsing), seed data validation (every ingredient mapped, calories consistent
 with macros, diet coverage), HTTP integration tests against real Postgres, and mobile

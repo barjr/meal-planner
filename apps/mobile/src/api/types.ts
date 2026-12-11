@@ -1,4 +1,4 @@
-import type { DietTag, MealType, StoreSection } from '@meal-planner/core';
+import type { DietTag, MealType, StoreSection, UnitPrice } from '@meal-planner/core';
 
 /** Response shapes of the meal planner API. Kept in one place so screens stay simple. */
 
@@ -42,7 +42,10 @@ export interface ShoppingLine {
   section: StoreSection;
   quantityUsed: number;
   packages: number;
+  /** Price of one package. */
   unitPriceCents: number | null;
+  /** Shelf-tag price per ounce, fluid ounce or item. */
+  pricePerUnit: UnitPrice | null;
   lineTotalCents: number | null;
   isStaple: boolean;
   usedBy: string[];
