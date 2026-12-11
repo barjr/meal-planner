@@ -13,67 +13,71 @@ are 90% of daily needs. Each plan is compared with the greedy starting plan alon
 
 | Metric                                                       | Greedy only | Greedy + local search |
 | ------------------------------------------------------------ | ----------- | --------------------- |
-| Plans within budget                                          | 77.3%       | 90.7%                 |
-| Average under budget (plans within budget)                   | 17.2%       | 10.6%                 |
-| Average calorie accuracy                                     | 86.2%       | 92.6%                 |
-| Full portions (plans within budget)                          | 71.6%       | 72.1%                 |
-| Perishable waste, share of spend                             | 17.1%       | 9.6%                  |
-| Different breakfasts per week                                | 3.0         | 3.1                   |
-| Different lunches per week (leftovers count as their dinner) | 5.0         | 6.1                   |
-| Leftover lunches per week                                    | 3.2         | 3.4                   |
-| Average score (lower is better)                              | 4179.8      | 1274.2                |
-| Planning time, median / 95th percentile                      | 1 / 1 ms    | 120 / 585 ms          |
+| Plans within budget                                          | 76.3%       | 89.7%                 |
+| Average under budget (plans within budget)                   | 31.2%       | 20.3%                 |
+| Average calorie accuracy                                     | 71.0%       | 76.3%                 |
+| Calories planned, share of target                            | 72.1%       | 77.5%                 |
+| Plans within 15% of every person's target                    | 0.3%        | 6.0%                  |
+| Perishable waste, share of spend                             | 13.4%       | 10.1%                 |
+| Different breakfasts per week                                | 3.0         | 2.1                   |
+| Different lunches per week (leftovers count as their dinner) | 5.5         | 6.3                   |
+| Leftover lunches per week                                    | 4.2         | 4.9                   |
+| Average score (lower is better)                              | 3975.2      | 1426.5                |
+| Planning time, median / 95th percentile                      | 1 / 1 ms    | 65 / 106 ms           |
 
 ## Tight ($35–50 per person) (103)
 
 | Metric                                                       | Greedy only | Greedy + local search |
 | ------------------------------------------------------------ | ----------- | --------------------- |
-| Plans within budget                                          | 56.3%       | 74.8%                 |
-| Average under budget (plans within budget)                   | 3.0%        | 1.8%                  |
-| Average calorie accuracy                                     | 72.7%       | 81.8%                 |
-| Full portions (plans within budget)                          | 19.0%       | 32.5%                 |
-| Perishable waste, share of spend                             | 19.6%       | 12.0%                 |
-| Different breakfasts per week                                | 3.1         | 1.8                   |
-| Different lunches per week (leftovers count as their dinner) | 5.0         | 5.3                   |
-| Leftover lunches per week                                    | 3.1         | 3.8                   |
-| Average score (lower is better)                              | 9907.6      | 3521.2                |
-| Planning time, median / 95th percentile                      | 1 / 1 ms    | 134 / 626 ms          |
+| Plans within budget                                          | 51.5%       | 71.8%                 |
+| Average under budget (plans within budget)                   | 14.5%       | 6.1%                  |
+| Average calorie accuracy                                     | 71.0%       | 73.9%                 |
+| Calories planned, share of target                            | 72.1%       | 74.9%                 |
+| Plans within 15% of every person's target                    | 0.0%        | 1.0%                  |
+| Perishable waste, share of spend                             | 13.1%       | 10.8%                 |
+| Different breakfasts per week                                | 3.0         | 1.9                   |
+| Different lunches per week (leftovers count as their dinner) | 5.5         | 5.7                   |
+| Leftover lunches per week                                    | 4.2         | 4.4                   |
+| Average score (lower is better)                              | 9994.0      | 3885.9                |
+| Planning time, median / 95th percentile                      | 1 / 1 ms    | 67 / 111 ms           |
 
 ## Moderate ($51–67) (91)
 
 | Metric                                                       | Greedy only | Greedy + local search |
 | ------------------------------------------------------------ | ----------- | --------------------- |
-| Plans within budget                                          | 82.4%       | 97.8%                 |
-| Average under budget (plans within budget)                   | 16.2%       | 7.9%                  |
-| Average calorie accuracy                                     | 91.0%       | 96.4%                 |
-| Full portions (plans within budget)                          | 88.0%       | 74.2%                 |
-| Perishable waste, share of spend                             | 16.4%       | 8.8%                  |
-| Different breakfasts per week                                | 2.9         | 3.5                   |
-| Different lunches per week (leftovers count as their dinner) | 5.0         | 6.4                   |
-| Leftover lunches per week                                    | 3.1         | 3.3                   |
-| Average score (lower is better)                              | 2074.7      | 174.7                 |
-| Planning time, median / 95th percentile                      | 1 / 1 ms    | 171 / 585 ms          |
+| Plans within budget                                          | 83.5%       | 97.8%                 |
+| Average under budget (plans within budget)                   | 32.5%       | 19.5%                 |
+| Average calorie accuracy                                     | 70.0%       | 76.5%                 |
+| Calories planned, share of target                            | 70.9%       | 77.5%                 |
+| Plans within 15% of every person's target                    | 0.0%        | 6.6%                  |
+| Perishable waste, share of spend                             | 13.4%       | 9.7%                  |
+| Different breakfasts per week                                | 3.0         | 2.1                   |
+| Different lunches per week (leftovers count as their dinner) | 5.5         | 6.6                   |
+| Leftover lunches per week                                    | 4.1         | 5.2                   |
+| Average score (lower is better)                              | 1394.7      | 186.4                 |
+| Planning time, median / 95th percentile                      | 1 / 1 ms    | 72 / 105 ms           |
 
 ## Comfortable ($68–85) (106)
 
 | Metric                                                       | Greedy only | Greedy + local search |
 | ------------------------------------------------------------ | ----------- | --------------------- |
-| Plans within budget                                          | 93.4%       | 100.0%                |
-| Average under budget (plans within budget)                   | 26.2%       | 19.3%                 |
-| Average calorie accuracy                                     | 95.2%       | 100.0%                |
-| Full portions (plans within budget)                          | 89.9%       | 99.1%                 |
-| Perishable waste, share of spend                             | 15.2%       | 8.0%                  |
-| Different breakfasts per week                                | 3.0         | 4.1                   |
-| Different lunches per week (leftovers count as their dinner) | 5.1         | 6.5                   |
-| Leftover lunches per week                                    | 3.4         | 3.1                   |
-| Average score (lower is better)                              | 421.3       | 34.8                  |
-| Planning time, median / 95th percentile                      | 1 / 1 ms    | 82 / 345 ms           |
+| Plans within budget                                          | 94.3%       | 100.0%                |
+| Average under budget (plans within budget)                   | 39.1%       | 31.0%                 |
+| Average calorie accuracy                                     | 71.8%       | 78.4%                 |
+| Calories planned, share of target                            | 73.2%       | 80.0%                 |
+| Plans within 15% of every person's target                    | 0.9%        | 10.4%                 |
+| Perishable waste, share of spend                             | 13.8%       | 9.9%                  |
+| Different breakfasts per week                                | 3.0         | 2.2                   |
+| Different lunches per week (leftovers count as their dinner) | 5.6         | 6.6                   |
+| Leftover lunches per week                                    | 4.3         | 5.1                   |
+| Average score (lower is better)                              | 342.1       | 101.4                 |
+| Planning time, median / 95th percentile                      | 1 / 1 ms    | 48 / 102 ms           |
 
 ## How to read this
 
-- **Calorie accuracy** is 1 − |planned − target| / target, summed over people. Portions are sized
-  per person, so it drops below 100% mainly when the budget forces smaller portions or a target
-  falls outside the 0.75–2 serving range.
+- **Calorie accuracy** is 1 − |planned − target| / target, summed over people. Everyone eats
+  exactly one serving of each meal, so the whole household gets the same calories and the planner
+  can only close the gap by choosing recipes. A child and an adult cannot both be on target.
 - **Under budget** is (budget − cost) / budget. The planner trades leftover budget for variety and
   less waste, so a high number is not the goal on its own.
 - **Waste** counts only perishable food left in opened packages; leftover rice or canned goods

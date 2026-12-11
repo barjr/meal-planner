@@ -54,23 +54,18 @@ describe('planWeek: plan shape', () => {
 });
 
 describe('planWeek: budget is a hard constraint', () => {
-  it('stays within a comfortable budget at full portions', () => {
+  it('stays within a comfortable budget', () => {
     const r = plan(15000);
     expect(r.evaluation.withinBudget).toBe(true);
     expect(r.evaluation.costCents).toBeLessThanOrEqual(15000);
-    expect(r.evaluation.portionScale).toBe(1);
-    expect(r.warnings).toEqual([]);
+    expect(r.warnings.join(' ')).not.toMatch(/over budget/);
   });
 
-  it('shrinks portions rather than going over a tight budget, and says so', () => {
+  it('stays within a budget set to the cost of a comfortable plan', () => {
     const full = plan(15000).evaluation.costCents;
-    const r = plan(Math.round(full * 0.85));
+    const r = plan(full);
     expect(r.evaluation.withinBudget).toBe(true);
-    expect(r.evaluation.costCents).toBeLessThanOrEqual(Math.round(full * 0.85));
-    if (r.evaluation.portionScale < 1) {
-      expect(r.warnings.join(' ')).toMatch(/portions are \d+% smaller/);
-      expect(r.evaluation.calorieError).toBeGreaterThan(0);
-    }
+    expect(r.evaluation.costCents).toBeLessThanOrEqual(full);
   });
 
   it('returns its best effort with a warning when no plan fits', () => {
@@ -103,11 +98,18 @@ describe('planWeek: budget is a hard constraint', () => {
 });
 
 describe('planWeek: calories', () => {
-  it('sizes portions so each person hits their target', () => {
+  it('gives everyone exactly one serving of every meal', () => {
     const r = plan(30000, family);
-    for (const m of r.evaluation.members) {
-      expect(Math.abs(m.plannedCalories - m.targetCalories) / m.targetCalories).toBeLessThan(0.01);
+    for (const meal of r.evaluation.meals) {
+      expect(meal.servings).toBe(family.length);
     }
+    const planned = r.evaluation.members.map((m) => m.plannedCalories);
+    expect(new Set(planned).size).toBe(1);
+  });
+
+  it('chooses meals that bring calories close to the target', () => {
+    const r = plan(30000, couple);
+    expect(r.evaluation.calorieError).toBeLessThan(0.25);
   });
 
   it('targets 90% of daily calories by default, leaving room for snacks', () => {
@@ -115,15 +117,11 @@ describe('planWeek: calories', () => {
     expect(r.evaluation.members[0]!.targetCalories).toBeCloseTo(2200 * 7 * 0.9);
   });
 
-  it('gives a child a smaller portion than an adult', () => {
-    const [adult, , kid] = plan(30000, family).evaluation.members;
-    expect(kid!.portion).toBeLessThan(adult!.portion);
-  });
-
-  it('respects the minimum portion, accepting calorie error instead', () => {
+  it('warns when one serving each is far from a target, without shrinking portions', () => {
     const r = plan(30000, [{ name: 'Tiny', dailyCalories: 500, restrictions: [] }]);
-    expect(r.evaluation.members[0]!.portion).toBe(0.75);
     expect(r.evaluation.calorieError).toBeGreaterThan(0.5);
+    expect(r.warnings.join(' ')).toMatch(/of Tiny's calorie target at one serving each/);
+    for (const meal of r.evaluation.meals) expect(meal.servings).toBe(1);
   });
 
   it('honours a custom calorie coverage', () => {
@@ -331,17 +329,12 @@ describe('swapOptions', () => {
     expect(tight).toHaveLength(options.length);
   });
 
-  it('keeps portions fixed so a pricier swap shows as over budget', () => {
+  it('flags exactly the options that cost more than the budget', () => {
     const ev = evaluatePlan(input, base.selection);
-    const tight = swapOptions({ ...input, budgetCents: ev.costCents }, base.selection, slot);
-    const pricier = tight.filter((o) => o.costCents > ev.costCents);
-    expect(pricier.length).toBeGreaterThan(0);
-    expect(pricier.every((o) => o.overBudget)).toBe(true);
-  });
-
-  it('rejects an out-of-range portion scale', () => {
-    expect(() => swapOptions(input, base.selection, slot, 0.2)).toThrow(/portionScale/);
-    expect(() => evaluatePlan(input, base.selection, 1.5)).toThrow(/portionScale/);
+    const budget = ev.costCents - 1;
+    const tight = swapOptions({ ...input, budgetCents: budget }, base.selection, slot);
+    for (const o of tight) expect(o.overBudget).toBe(o.costCents > budget);
+    expect(tight.find((o) => o.isCurrent)!.overBudget).toBe(true);
   });
 
   it('offers recipes only, not leftovers, for lunch', () => {

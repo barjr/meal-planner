@@ -1,7 +1,7 @@
 import { suitsHousehold, type DietTag } from '../diet';
 import type { MealType, Recipe } from '../types';
 import { MEAL_TYPES } from '../types';
-import { evaluate, MIN_PORTION_SCALE, type PlanContext } from './evaluate';
+import { evaluate, type PlanContext } from './evaluate';
 import { createRandom, shuffle } from './random';
 import {
   DAYS,
@@ -18,8 +18,6 @@ import {
 
 export const DEFAULT_OPTIONS: PlannerOptions = {
   calorieCoverage: 0.9,
-  minPortion: 0.75,
-  maxPortion: 2,
   allowLeftoverLunches: true,
   seed: 1,
   greedyOnly: false,
@@ -154,18 +152,8 @@ const ALL_SLOTS: SlotRef[] = Array.from({ length: DAYS }, (_, day) =>
 function greedy(p: Prepared): Selection {
   const { ctx } = p;
   const w = ctx.options.weights;
-  // Rough servings per meal, from targets and the typical calories of each meal type.
-  const median = (xs: number[]) => xs.sort((a, b) => a - b)[Math.floor(xs.length / 2)]!;
-  const typicalDay = MEAL_TYPES.reduce(
-    (sum, m) => sum + median(p.byMeal[m].map((r) => r.nutrition.calories)),
-    0,
-  );
-  const servings = ctx.targets.reduce(
-    (sum, t) =>
-      sum +
-      Math.min(ctx.options.maxPortion, Math.max(ctx.options.minPortion, t / (typicalDay * DAYS))),
-    0,
-  );
+  // Everyone eats one serving, so each meal is cooked for the whole household.
+  const servings = ctx.members.length;
 
   const used = new Map<string, number>();
   const costOf = (extra: Map<string, number>) => {
@@ -324,9 +312,9 @@ function perturb(p: Prepared, sel: Selection, random: () => number, changes = 3)
 }
 
 /**
- * Plan a week of meals. Budget is a hard constraint (heavily penalised, and portions
- * shrink before a plan goes over), calories are a target, and waste, variety and
- * leftovers are preferences. See docs/planner.md for the approach and trade-offs.
+ * Plan a week of meals. Everyone eats one serving of each meal. Budget is a hard
+ * constraint (heavily penalised), calories are a target met by choosing recipes, and
+ * waste, variety and leftovers are preferences. See docs/planner.md for the approach and trade-offs.
  */
 export function planWeek(input: PlannerInput): PlanResult {
   const started = Date.now();
@@ -360,12 +348,16 @@ export function planWeek(input: PlannerInput): PlanResult {
   const warnings = [...p.warnings];
   if (!evaluation.withinBudget) {
     warnings.push(
-      `The cheapest plan found is $${(-evaluation.budgetLeftCents / 100).toFixed(2)} over budget even with smaller portions.`,
+      `The cheapest plan found is $${(-evaluation.budgetLeftCents / 100).toFixed(2)} over budget.`,
     );
-  } else if (evaluation.portionScale < 1) {
-    warnings.push(
-      `To stay within budget, portions are ${Math.round((1 - evaluation.portionScale) * 100)}% smaller than the calorie targets call for.`,
-    );
+  }
+  for (const m of evaluation.members) {
+    const share = m.plannedCalories / m.targetCalories;
+    if (share < 0.85 || share > 1.15) {
+      warnings.push(
+        `Meals cover ${Math.round(share * 100)}% of ${m.name}'s calorie target at one serving each.`,
+      );
+    }
   }
 
   return {
@@ -383,50 +375,35 @@ export function planWeek(input: PlannerInput): PlanResult {
 }
 
 /**
- * Score an existing selection, for example after the user has made swaps. Portions
- * stay at `portionScale` (the scale planWeek chose, 1 for full portions), so an
- * expensive swap shows up as over budget instead of shrinking portions.
+ * Score an existing selection, for example after the user has made swaps. An
+ * expensive swap shows up as over budget.
  */
-export function evaluatePlan(
-  input: PlannerInput,
-  selection: Selection,
-  portionScale = 1,
-): PlanEvaluation {
+export function evaluatePlan(input: PlannerInput, selection: Selection): PlanEvaluation {
   const p = prepare(input);
   validateSelection(p, selection);
-  return evaluate(p.ctx, selection, true, checkScale(portionScale));
-}
-
-function checkScale(scale: number): number {
-  if (!(scale >= MIN_PORTION_SCALE && scale <= 1)) {
-    throw new PlannerError(`portionScale must be between ${MIN_PORTION_SCALE} and 1.`);
-  }
-  return scale;
+  return evaluate(p.ctx, selection, true);
 }
 
 /**
  * Every recipe that could fill a slot, with the plan's cost, budget left and
- * calories if it were chosen, at the plan's current portion scale. Over-budget
+ * calories if it were chosen. Over-budget
  * options are flagged, not hidden.
  */
 export function swapOptions(
   input: PlannerInput,
   selection: Selection,
   slot: SlotRef,
-  portionScale = 1,
 ): SwapOption[] {
   const p = prepare(input);
   validateSelection(p, selection);
-  const scale = checkScale(portionScale);
-  const base = evaluate(p.ctx, selection, false, scale);
+  const base = evaluate(p.ctx, selection, false);
   const current =
     slot.meal === 'lunch' ? selection.lunch[slot.day] : selection[slot.meal][slot.day];
 
   return candidatesFor(p, slot)
     .filter((id) => id !== null)
     .map((id) => {
-      const ev =
-        id === current ? base : evaluate(p.ctx, withSlot(selection, slot, id), false, scale);
+      const ev = id === current ? base : evaluate(p.ctx, withSlot(selection, slot, id), false);
       return {
         recipeId: id,
         name: p.ctx.recipes.get(id)!.name,

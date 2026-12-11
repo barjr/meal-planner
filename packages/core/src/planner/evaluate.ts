@@ -9,9 +9,6 @@ import {
   type Selection,
 } from './types';
 
-/** Portions are never scaled below this share of full size to squeeze into a budget. */
-export const MIN_PORTION_SCALE = 0.6;
-
 /** Everything about a planning problem that doesn't change while searching. */
 export interface PlanContext {
   recipes: ReadonlyMap<string, Recipe>;
@@ -26,14 +23,14 @@ export interface PlanContext {
 
 interface Cooked {
   recipe: Recipe;
-  /** Servings cooked per unit of household portion (1, or 2 when it also feeds tomorrow's lunch). */
+  /** Batches cooked: 1, or 2 when the dinner also feeds tomorrow's lunch. */
   batches: number;
 }
 
 function cookedMeals(
   ctx: PlanContext,
   sel: Selection,
-): { cooked: Cooked[]; weeklyCaloriesPerPortion: number } {
+): { cooked: Cooked[]; weeklyCaloriesPerPerson: number } {
   const cooked: Cooked[] = [];
   let calories = 0;
   const get = (id: string) => {
@@ -61,7 +58,7 @@ function cookedMeals(
     cooked.push({ recipe: dinner, batches: feedsTomorrow ? 2 : 1 });
     calories += dinner.nutrition.calories;
   }
-  return { cooked, weeklyCaloriesPerPortion: calories };
+  return { cooked, weeklyCaloriesPerPerson: calories };
 }
 
 /** Total cost and waste for cooking the given meals, without building a full shopping list. */
@@ -101,55 +98,17 @@ function countRepeats(ids: ReadonlyArray<string | null>): number {
 }
 
 /**
- * Score a weekly selection. Lower is better. Portions are sized per person so their
- * calories hit target (within min/max portion); if that's over budget, all portions
- * shrink together (down to MIN_PORTION_SCALE) until the plan fits.
- *
- * Pass `fixedScale` to keep portions at a given scale instead, as when the user edits
- * a plan: a swap then shows its true effect on the budget rather than quietly
- * shrinking everyone's portions.
+ * Score a weekly selection. Lower is better. Everyone eats exactly one serving of
+ * each meal, so each meal is cooked for the number of people and calorie targets
+ * are met by choosing recipes, not by resizing portions.
  */
-export function evaluate(
-  ctx: PlanContext,
-  sel: Selection,
-  full = false,
-  fixedScale?: number,
-): PlanEvaluation {
-  const { options } = ctx;
-  const w = options.weights;
-  const { cooked, weeklyCaloriesPerPortion: C } = cookedMeals(ctx, sel);
+export function evaluate(ctx: PlanContext, sel: Selection, full = false): PlanEvaluation {
+  const w = ctx.options.weights;
+  const { cooked, weeklyCaloriesPerPerson: C } = cookedMeals(ctx, sel);
+  const servings = ctx.members.length;
+  const { cost, waste } = quickCost(ctx, cooked, servings);
 
-  const portions = ctx.targets.map((t) =>
-    Math.min(options.maxPortion, Math.max(options.minPortion, t / C)),
-  );
-  const householdPortion = portions.reduce((a, b) => a + b, 0);
-
-  let scale = fixedScale ?? 1;
-  let { cost, waste } = quickCost(ctx, cooked, householdPortion * scale);
-  if (fixedScale === undefined && cost > ctx.budgetCents) {
-    const floor = quickCost(ctx, cooked, householdPortion * MIN_PORTION_SCALE);
-    if (floor.cost > ctx.budgetCents) {
-      scale = MIN_PORTION_SCALE;
-      ({ cost, waste } = floor);
-    } else {
-      // Cost only rises with servings, so binary search the largest scale that fits.
-      let lo = MIN_PORTION_SCALE;
-      let hi = 1;
-      let best = floor;
-      for (let i = 0; i < 12; i++) {
-        const mid = (lo + hi) / 2;
-        const r = quickCost(ctx, cooked, householdPortion * mid);
-        if (r.cost <= ctx.budgetCents) {
-          lo = mid;
-          best = r;
-        } else hi = mid;
-      }
-      scale = lo;
-      ({ cost, waste } = best);
-    }
-  }
-
-  const planned = portions.map((p) => p * scale * C);
+  const planned = ctx.targets.map(() => C);
   const target = ctx.targets.reduce((a, b) => a + b, 0);
   const calorieError =
     planned.reduce((sum, p, i) => sum + Math.abs(p - ctx.targets[i]!), 0) / target;
@@ -171,16 +130,13 @@ export function evaluate(
     repeats.dinner * w.dinnerRepeat +
     leftoverLunches * w.leftoverLunch;
 
-  const servings = householdPortion * scale;
   return {
     costCents: cost,
     budgetCents: ctx.budgetCents,
     budgetLeftCents: ctx.budgetCents - cost,
     withinBudget: overBudget === 0,
-    portionScale: scale,
     members: ctx.members.map((m, i) => ({
       name: m.name,
-      portion: portions[i]! * scale,
       plannedCalories: planned[i]!,
       targetCalories: ctx.targets[i]!,
     })),

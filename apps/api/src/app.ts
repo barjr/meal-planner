@@ -87,11 +87,7 @@ const selection = z.object({
   dinner: z.array(z.string().min(1)).length(7),
 });
 
-const evaluateBody = planBody.extend({
-  selection,
-  /** The portion scale planWeek returned; edits keep portions as they were. */
-  portionScale: z.number().min(0.6).max(1).default(1),
-});
+const evaluateBody = planBody.extend({ selection });
 const swapBody = evaluateBody.extend({
   slot: z.object({ day: z.number().int().min(0).max(6), meal: z.enum(MEAL_TYPES) }),
 });
@@ -253,27 +249,26 @@ export function createApp(deps: AppDeps): express.Express {
 
   /** Shape a plan evaluation for the app: names on meals, list grouped by section. */
   const present = (ev: PlanEvaluation, catalog: StoreCatalog) => {
-    const names = new Map(catalog.recipes.map((r) => [r.id, r.name]));
+    const recipes = new Map(catalog.recipes.map((r) => [r.id, r]));
     return {
       costCents: ev.costCents,
       budgetCents: ev.budgetCents,
       budgetLeftCents: ev.budgetLeftCents,
       withinBudget: ev.withinBudget,
-      portionScale: ev.portionScale,
       caloriesPlanned: Math.round(ev.caloriesPlanned),
       calorieTarget: Math.round(ev.calorieTarget),
       members: ev.members.map((m) => ({
         ...m,
-        portion: Math.round(m.portion * 100) / 100,
         plannedCalories: Math.round(m.plannedCalories),
         targetCalories: Math.round(m.targetCalories),
       })),
       wasteCents: ev.wasteCents,
       meals: ev.meals.map((m) => ({
         ...m,
-        name: names.get(m.recipeId)!,
-        servings: Math.round(m.servings * 100) / 100,
+        name: recipes.get(m.recipeId)!.name,
         calories: Math.round(m.calories),
+        caloriesPerServing: recipes.get(m.recipeId)!.nutrition.calories,
+        servingSize: recipes.get(m.recipeId)!.servingSize ?? null,
       })),
       shoppingList: {
         totalCents: ev.shoppingList.totalCents,
@@ -308,7 +303,7 @@ export function createApp(deps: AppDeps): express.Express {
     route(async (req, res) => {
       const body = evaluateBody.parse(req.body);
       const catalog = await loadStoreCatalog(deps, body.locationId);
-      const ev = evaluatePlan(plannerInput(body, catalog), body.selection, body.portionScale);
+      const ev = evaluatePlan(plannerInput(body, catalog), body.selection);
       res.json({ selection: body.selection, plan: present(ev, catalog) });
     }),
   );
@@ -320,12 +315,7 @@ export function createApp(deps: AppDeps): express.Express {
       const catalog = await loadStoreCatalog(deps, body.locationId);
       res.json({
         slot: body.slot,
-        options: swapOptions(
-          plannerInput(body, catalog),
-          body.selection,
-          body.slot,
-          body.portionScale,
-        ),
+        options: swapOptions(plannerInput(body, catalog), body.selection, body.slot),
       });
     }),
   );

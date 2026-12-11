@@ -48,9 +48,6 @@ export interface ScoreWeights {
 export interface PlannerOptions {
   /** Share of each person's daily calories the planned meals should cover (the rest is snacks). */
   calorieCoverage: number;
-  /** Smallest and largest portion a person can be given, in servings per meal. */
-  minPortion: number;
-  maxPortion: number;
   allowLeftoverLunches: boolean;
   /** Seed for the random number generator, so plans are reproducible. */
   seed: number;
@@ -81,15 +78,13 @@ export interface PlannedMeal {
   recipeId: string;
   /** True for a lunch made from the previous night's dinner. */
   isLeftover: boolean;
-  /** Servings eaten at this meal by the whole household. */
+  /** Servings cooked for this meal: one per person. */
   servings: number;
   calories: number;
 }
 
 export interface MemberCalories {
   name: string;
-  /** Servings this person eats at each meal. */
-  portion: number;
   plannedCalories: number;
   targetCalories: number;
 }
@@ -99,11 +94,6 @@ export interface PlanEvaluation {
   budgetCents: Cents;
   budgetLeftCents: Cents;
   withinBudget: boolean;
-  /**
-   * Portions are scaled by this factor (at most 1) when full portions would exceed
-   * the budget. Below 1 means the budget, not the recipes, limited calories.
-   */
-  portionScale: number;
   members: MemberCalories[];
   caloriesPlanned: number;
   calorieTarget: number;

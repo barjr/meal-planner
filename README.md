@@ -14,7 +14,7 @@ while hitting each person's calorie target and respecting dietary restrictions.
 - Each week the user enters a budget and their household (each person's daily
   calorie target and dietary restrictions).
 - The planner suggests 21 meals that stay **at or under budget**, land close to the
-  household's calorie target, scale servings to the household, **reuse ingredients**
+  household's calorie target with **one serving per person**, **reuse ingredients**
   across meals, buy **whole packages**, and count **pantry staples once**.
 - Users can swap any meal while seeing a running "budget left" and "calories planned".
 - Output: a week at a glance and a shopping list grouped by store section with
@@ -78,8 +78,8 @@ Weekly planning is a constrained optimization problem: the budget is a hard
 constraint, calories are a target, and ingredient overlap, low waste and variety are
 preferences. The planner builds a greedy first plan, then improves it with local
 search (single-meal swaps, block moves that consolidate a recipe, and leftover
-lunches) plus seeded perturbation restarts. Portions are sized per person to hit their
-calorie target and shrink only if the budget can't cover full portions. Details and
+lunches) plus seeded perturbation restarts. Everyone eats exactly one serving of each
+meal, so calorie targets are met by choosing recipes, never by resizing portions. Details and
 trade-offs: [docs/planner.md](docs/planner.md).
 
 **Measured on 300 random households** (1–5 people, budgets of $35–85 per person per
@@ -88,15 +88,17 @@ week, 30% of people with a dietary restriction, mock shelf prices; full tables i
 
 |                                  | Greedy only | Greedy + local search |
 | -------------------------------- | ----------- | --------------------- |
-| Plans within budget              | 77.3%       | **90.7%**             |
-| Calorie accuracy                 | 86.2%       | **92.6%**             |
-| Perishable waste, share of spend | 17.1%       | **9.6%**              |
-| Different lunches per week       | 5.0         | **6.1**               |
-| Median planning time             | 1 ms        | 120 ms                |
+| Plans within budget              | 76.3%       | **89.7%**             |
+| Calorie accuracy                 | 71.0%       | **76.3%**             |
+| Perishable waste, share of spend | 13.4%       | **10.1%**             |
+| Different lunches per week       | 5.5         | **6.3**               |
+| Median planning time             | 1 ms        | 65 ms                 |
 
-With a moderate budget ($51–67 per person), 97.8% of plans fit the budget with 96.4%
-calorie accuracy; with $68 or more, 100% fit with 100% accuracy. Plans that fit come
-in 10.6% under budget on average.
+With a moderate budget ($51–67 per person), 97.8% of plans fit the budget; with $68 or
+more, 100% fit. Calorie accuracy is lower than budget fit because everyone eats exactly
+one serving: on average the week's meals cover 77.5% of the calorie target, so the
+shortfall comes from the recipes' serving sizes rather than from money. Plans that fit
+come in 20.3% under budget on average.
 
 ## Running locally
 
@@ -169,17 +171,17 @@ Your phone and computer need to be on the same Wi-Fi. Details in
 
 ## API
 
-| Method and path                                  | Description                                                                                                                                                                                                       |
-| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /health`                                    | Status and Kroger mode                                                                                                                                                                                            |
-| `GET /stores?zip=45202&limit=10`                 | Kroger-family stores near a ZIP code                                                                                                                                                                              |
-| `GET /recipes?mealType=&diets=a,b&trending=true` | Recipe summaries with derived diet tags                                                                                                                                                                           |
-| `GET /recipes/:id`                               | Full recipe: ingredients, steps, nutrition per serving, creator credit                                                                                                                                            |
-| `GET /prices?locationId=&productIds=a,b`         | Prices at a store with status `ok`, `substituted`, `unavailable` or `unmapped`, plus `fetchedAt` and `stale`                                                                                                      |
-| `GET /recipes/:id/cost?locationId=&servings=`    | Cost to cook a recipe: whole packages, staples once, substitutes applied, unavailable items flagged, and `pricesAsOf`                                                                                             |
-| `POST /plans`                                    | Plan a week. Body: `locationId`, `budgetCents`, `members` (`name`, `dailyCalories`, `restrictions`), optional `ownedStaples` and `seed`. Returns meals, portions, calories and a shopping list grouped by section |
-| `POST /plans/evaluate`                           | Re-score a user-edited plan (`selection`, `portionScale`)                                                                                                                                                         |
-| `POST /plans/swap-options`                       | Every recipe for one slot with the resulting cost, budget left and calories; over-budget options are flagged, not hidden                                                                                          |
+| Method and path                                  | Description                                                                                                                                                                                                        |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `GET /health`                                    | Status and Kroger mode                                                                                                                                                                                             |
+| `GET /stores?zip=45202&limit=10`                 | Kroger-family stores near a ZIP code                                                                                                                                                                               |
+| `GET /recipes?mealType=&diets=a,b&trending=true` | Recipe summaries with derived diet tags                                                                                                                                                                            |
+| `GET /recipes/:id`                               | Full recipe: ingredients, steps, nutrition per serving, creator credit                                                                                                                                             |
+| `GET /prices?locationId=&productIds=a,b`         | Prices at a store with status `ok`, `substituted`, `unavailable` or `unmapped`, plus `fetchedAt` and `stale`                                                                                                       |
+| `GET /recipes/:id/cost?locationId=&servings=`    | Cost to cook a recipe: whole packages, staples once, substitutes applied, unavailable items flagged, and `pricesAsOf`                                                                                              |
+| `POST /plans`                                    | Plan a week. Body: `locationId`, `budgetCents`, `members` (`name`, `dailyCalories`, `restrictions`), optional `ownedStaples` and `seed`. Returns meals, calories per person and a shopping list grouped by section |
+| `POST /plans/evaluate`                           | Re-score a user-edited plan (`selection`)                                                                                                                                                                          |
+| `POST /plans/swap-options`                       | Every recipe for one slot with the resulting cost, budget left and calories; over-budget options are flagged, not hidden                                                                                           |
 
 ## Testing
 
