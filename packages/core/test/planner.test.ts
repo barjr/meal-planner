@@ -1,0 +1,351 @@
+import {
+  createRandom,
+  DAYS,
+  evaluatePlan,
+  planWeek,
+  PlannerError,
+  swapOptions,
+  type HouseholdMember,
+  type PlannerInput,
+  type Selection,
+} from '../src/planner';
+import { MEAL_TYPES } from '../src/types';
+import { baseInput, couple, family, recipes } from './plannerFixtures';
+
+const recipeById = new Map(recipes.map((r) => [r.id, r]));
+const plan = (
+  budgetCents: number,
+  members: HouseholdMember[] = couple,
+  extra: Partial<PlannerInput> = {},
+) => planWeek({ ...baseInput, budgetCents, members, ...extra });
+
+describe('planWeek: plan shape', () => {
+  const result = plan(15000);
+
+  it('fills every meal of every day', () => {
+    for (const meal of MEAL_TYPES) expect(result.selection[meal]).toHaveLength(DAYS);
+    expect(result.evaluation.meals).toHaveLength(DAYS * 3);
+  });
+
+  it('puts each recipe in a slot of its own meal type', () => {
+    for (const meal of MEAL_TYPES) {
+      for (const id of result.selection[meal]) {
+        if (id !== null) expect(recipeById.get(id)!.mealType).toBe(meal);
+      }
+    }
+  });
+
+  it('never repeats a dinner when there are enough dinners', () => {
+    expect(new Set(result.selection.dinner).size).toBe(DAYS);
+  });
+
+  it('only uses leftovers for lunches after the first day', () => {
+    expect(result.selection.lunch[0]).not.toBeNull();
+  });
+
+  it('reports a shopping list whose total matches the plan cost', () => {
+    expect(result.evaluation.shoppingList.totalCents).toBe(result.evaluation.costCents);
+    expect(result.evaluation.shoppingList.unpricedProductIds).toEqual([]);
+  });
+
+  it('is reproducible for the same seed', () => {
+    expect(plan(15000).selection).toEqual(result.selection);
+  });
+});
+
+describe('planWeek: budget is a hard constraint', () => {
+  it('stays within a comfortable budget at full portions', () => {
+    const r = plan(15000);
+    expect(r.evaluation.withinBudget).toBe(true);
+    expect(r.evaluation.costCents).toBeLessThanOrEqual(15000);
+    expect(r.evaluation.portionScale).toBe(1);
+    expect(r.warnings).toEqual([]);
+  });
+
+  it('shrinks portions rather than going over a tight budget, and says so', () => {
+    const full = plan(15000).evaluation.costCents;
+    const r = plan(Math.round(full * 0.85));
+    expect(r.evaluation.withinBudget).toBe(true);
+    expect(r.evaluation.costCents).toBeLessThanOrEqual(Math.round(full * 0.85));
+    if (r.evaluation.portionScale < 1) {
+      expect(r.warnings.join(' ')).toMatch(/portions are \d+% smaller/);
+      expect(r.evaluation.calorieError).toBeGreaterThan(0);
+    }
+  });
+
+  it('returns its best effort with a warning when no plan fits', () => {
+    const r = plan(1000);
+    expect(r.evaluation.withinBudget).toBe(false);
+    expect(r.evaluation.budgetLeftCents).toBeLessThan(0);
+    expect(r.warnings.join(' ')).toMatch(/over budget/);
+  });
+
+  it('never reports within budget while costing more than the budget (random households)', () => {
+    const random = createRandom(42);
+    for (let i = 0; i < 25; i++) {
+      const members = Array.from({ length: 1 + Math.floor(random() * 4) }, (_, j) => ({
+        name: `m${j}`,
+        dailyCalories: 1200 + Math.round(random() * 1400),
+        restrictions: random() < 0.2 ? (['vegetarian'] as const).slice() : [],
+      }));
+      const budget = 3000 + Math.round(random() * 20000);
+      const r = planWeek({
+        ...baseInput,
+        budgetCents: budget,
+        members,
+        options: { seed: i, maxEvaluations: 3000 },
+      });
+      expect(r.evaluation.withinBudget).toBe(r.evaluation.costCents <= budget);
+      expect(r.evaluation.shoppingList.totalCents).toBe(r.evaluation.costCents);
+      expect(r.stats.finalScore).toBeLessThanOrEqual(r.stats.greedyScore + 1e-9);
+    }
+  });
+});
+
+describe('planWeek: calories', () => {
+  it('sizes portions so each person hits their target', () => {
+    const r = plan(30000, family);
+    for (const m of r.evaluation.members) {
+      expect(Math.abs(m.plannedCalories - m.targetCalories) / m.targetCalories).toBeLessThan(0.01);
+    }
+  });
+
+  it('targets 90% of daily calories by default, leaving room for snacks', () => {
+    const r = plan(30000, family);
+    expect(r.evaluation.members[0]!.targetCalories).toBeCloseTo(2200 * 7 * 0.9);
+  });
+
+  it('gives a child a smaller portion than an adult', () => {
+    const [adult, , kid] = plan(30000, family).evaluation.members;
+    expect(kid!.portion).toBeLessThan(adult!.portion);
+  });
+
+  it('respects the minimum portion, accepting calorie error instead', () => {
+    const r = plan(30000, [{ name: 'Tiny', dailyCalories: 500, restrictions: [] }]);
+    expect(r.evaluation.members[0]!.portion).toBe(0.75);
+    expect(r.evaluation.calorieError).toBeGreaterThan(0.5);
+  });
+
+  it('honours a custom calorie coverage', () => {
+    const r = plan(30000, couple, { options: { calorieCoverage: 1 } });
+    expect(r.evaluation.calorieTarget).toBe(2 * 2000 * 7);
+  });
+});
+
+describe('planWeek: diets', () => {
+  it('only uses recipes that suit every member', () => {
+    const r = plan(30000, family);
+    const used = [...r.selection.breakfast, ...r.selection.lunch, ...r.selection.dinner].filter(
+      (x): x is string => x !== null,
+    );
+    for (const id of used) {
+      const hasMeat = recipeById.get(id)!.ingredients.some((i) => i.productId === 'chicken');
+      expect({ id, hasMeat }).toEqual({ id, hasMeat: false });
+    }
+    expect(r.excluded.filter((e) => e.reason === 'diet').map((e) => e.recipeId)).toEqual(
+      expect.arrayContaining(['chicken-peppers', 'chicken-rice-lunch']),
+    );
+  });
+
+  it('warns and allows repeats when a diet leaves fewer than seven dinners', () => {
+    const r = plan(30000, [{ name: 'V', dailyCalories: 2000, restrictions: ['vegan'] }]);
+    expect(r.warnings.join(' ')).toMatch(/dinner recipes fit/);
+    expect(r.evaluation.repeats.dinner).toBeGreaterThan(0);
+  });
+
+  it('throws a clear error when a meal has no options at all', () => {
+    expect(() =>
+      plan(30000, [{ name: 'X', dailyCalories: 2000, restrictions: ['vegan', 'gluten-free'] }]),
+    ).toThrow(/No breakfast recipes/);
+  });
+});
+
+describe('planWeek: prices and staples', () => {
+  it('excludes recipes with an unpriced ingredient', () => {
+    const prices = new Map(baseInput.prices);
+    prices.delete('saffron');
+    const r = plan(30000, couple, { prices });
+    expect(r.excluded).toContainEqual({ recipeId: 'saffron-rice', reason: 'unpriced' });
+    expect(r.selection.dinner).not.toContain('saffron-rice');
+  });
+
+  it('treats owned staples as free and still allows recipes that use them', () => {
+    const prices = new Map(baseInput.prices);
+    prices.delete('saffron');
+    const r = plan(30000, couple, { prices, ownedStaples: ['saffron', 'salt', 'oil'] });
+    expect(r.excluded.map((e) => e.recipeId)).not.toContain('saffron-rice');
+    for (const line of r.evaluation.shoppingList.lines.filter((l) => l.isStaple)) {
+      expect(line.lineTotalCents).toBe(0);
+    }
+  });
+
+  it('does not let non-staples be marked owned', () => {
+    const r1 = plan(30000, couple);
+    const r2 = plan(30000, couple, { ownedStaples: ['chicken'] });
+    expect(r2.evaluation.costCents).toBe(r1.evaluation.costCents);
+  });
+});
+
+describe('planWeek: leftovers', () => {
+  it('cooks a double batch of a dinner that becomes the next lunch', () => {
+    const r = plan(15000);
+    const day = r.selection.lunch.findIndex((x) => x === null);
+    if (day === -1) return; // no leftovers chosen this time
+    const lunch = r.evaluation.meals.find((m) => m.day === day && m.meal === 'lunch')!;
+    expect(lunch.isLeftover).toBe(true);
+    expect(lunch.recipeId).toBe(r.selection.dinner[day - 1]);
+    expect(r.evaluation.leftoverLunches).toBeGreaterThan(0);
+  });
+
+  it('can be turned off', () => {
+    const r = plan(8000, couple, { options: { allowLeftoverLunches: false } });
+    expect(r.selection.lunch).not.toContain(null);
+  });
+});
+
+describe('planWeek: search', () => {
+  it('local search improves on (or matches) the greedy plan', () => {
+    const greedy = plan(9000, family, { options: { greedyOnly: true } });
+    const full = plan(9000, family);
+    expect(greedy.stats.evaluations).toBe(1);
+    expect(full.evaluation.score).toBeLessThanOrEqual(greedy.evaluation.score);
+  });
+
+  it('stops at the evaluation cap', () => {
+    const r = plan(9000, family, { options: { maxEvaluations: 200 } });
+    // The cap is checked between moves, so it can overshoot by one slot's candidates.
+    expect(r.stats.evaluations).toBeLessThan(260);
+  });
+});
+
+describe('planWeek: input validation', () => {
+  it.each([
+    [0, couple, /Budget/],
+    [10000, [], /at least one/],
+    [10000, [{ name: 'Z', dailyCalories: 100, restrictions: [] }], /between 500/],
+  ] as const)('rejects budget %p with members %j', (budget, members, message) => {
+    expect(() => plan(budget, [...members])).toThrow(PlannerError);
+    expect(() => plan(budget, [...members])).toThrow(message);
+  });
+});
+
+describe('evaluatePlan', () => {
+  const selection: Selection = {
+    breakfast: Array(7).fill('oatmeal'),
+    lunch: ['rice-beans', null, 'rice-beans', null, 'rice-beans', null, 'rice-beans'],
+    dinner: [
+      'beans-rice',
+      'fried-rice',
+      'chili',
+      'frittata',
+      'pasta-pomodoro',
+      'spinach-pasta',
+      'saffron-rice',
+    ],
+  };
+  const input = { ...baseInput, budgetCents: 20000, members: couple };
+
+  it('counts repeats and leftovers', () => {
+    const ev = evaluatePlan(input, selection);
+    expect(ev.repeats).toEqual({ breakfast: 6, lunch: 3, dinner: 0 });
+    expect(ev.leftoverLunches).toBe(3);
+  });
+
+  it('buys staples once and whole packages', () => {
+    const ev = evaluatePlan(input, selection);
+    const salt = ev.shoppingList.lines.find((l) => l.productId === 'salt')!;
+    expect(salt.packages).toBe(1);
+    for (const line of ev.shoppingList.lines) expect(Number.isInteger(line.packages)).toBe(true);
+  });
+
+  it('cooks double for dinners followed by a leftover lunch', () => {
+    // Day 4's pasta-pomodoro feeds day 5's lunch. Cheese is also used once each by
+    // frittata and spinach-pasta, at 100 g per 4 servings in all three recipes.
+    const ev = evaluatePlan(input, selection);
+    const servings = ev.meals[0]!.servings;
+    const cheese = ev.shoppingList.lines.find((l) => l.productId === 'cheese')!;
+    expect(cheese.quantityUsed).toBeCloseTo(servings * 25 * (2 + 1 + 1));
+  });
+
+  it('counts only perishable leftovers as waste', () => {
+    const ev = evaluatePlan(input, selection);
+    const perishable = new Set(['produce', 'meat-seafood', 'dairy-eggs', 'bakery']);
+    const expected = ev.shoppingList.lines
+      .filter((l) => perishable.has(l.section) && !l.isStaple)
+      .reduce((sum, l) => sum + l.leftoverFraction * (l.lineTotalCents ?? 0), 0);
+    expect(ev.wasteCents).toBe(Math.round(expected));
+  });
+
+  it.each<[string, Partial<Selection>, RegExp]>([
+    ['wrong length', { breakfast: ['oatmeal'] }, /Expected 7/],
+    ['wrong meal type', { breakfast: Array(7).fill('rice-beans') }, /is a lunch/],
+    ['leftovers on day 1', { lunch: [null, ...Array(6).fill('rice-beans')] }, /leftovers/],
+    ['unknown recipe', { dinner: [...selection.dinner.slice(0, 6), 'nope'] }, /Unknown recipe/],
+  ])('rejects %s', (_label, patch, message) => {
+    expect(() => evaluatePlan(input, { ...selection, ...patch })).toThrow(message);
+  });
+
+  it('rejects a recipe that breaks a diet', () => {
+    expect(() =>
+      evaluatePlan(
+        { ...input, members: family },
+        { ...selection, dinner: [...selection.dinner.slice(0, 6), 'chicken-pasta'] },
+      ),
+    ).toThrow(/doesn't fit/);
+  });
+});
+
+describe('swapOptions', () => {
+  const base = plan(12000);
+  const input = { ...baseInput, budgetCents: 12000, members: couple };
+  const slot = { day: 2, meal: 'dinner' as const };
+  const options = swapOptions(input, base.selection, slot);
+
+  it('lists every eligible recipe for the slot, including the current one', () => {
+    expect(options).toHaveLength(recipes.filter((r) => r.mealType === 'dinner').length);
+    const current = options.find((o) => o.isCurrent)!;
+    expect(current.recipeId).toBe(base.selection.dinner[2]);
+    expect(current.scoreDelta).toBe(0);
+  });
+
+  it('shows running budget left and calories for each option', () => {
+    for (const o of options) {
+      const swapped = {
+        ...base.selection,
+        dinner: base.selection.dinner.map((d, i) => (i === 2 ? o.recipeId : d)),
+      };
+      const ev = evaluatePlan(input, swapped);
+      expect(o.budgetLeftCents).toBe(ev.budgetLeftCents);
+      expect(o.caloriesPlanned).toBeCloseTo(ev.caloriesPlanned);
+    }
+  });
+
+  it('flags over-budget options instead of hiding them, and lists them last', () => {
+    const tight = swapOptions(
+      { ...input, budgetCents: base.evaluation.costCents },
+      base.selection,
+      slot,
+    );
+    const flags = tight.map((o) => o.overBudget);
+    expect(flags).toEqual([...flags].sort((a, b) => Number(a) - Number(b)));
+    expect(tight).toHaveLength(options.length);
+  });
+
+  it('offers recipes only, not leftovers, for lunch', () => {
+    const lunch = swapOptions(input, base.selection, { day: 3, meal: 'lunch' });
+    expect(lunch.every((o) => typeof o.recipeId === 'string')).toBe(true);
+  });
+});
+
+describe('createRandom', () => {
+  it('is deterministic and in [0, 1)', () => {
+    const a = createRandom(7);
+    const b = createRandom(7);
+    for (let i = 0; i < 100; i++) {
+      const x = a();
+      expect(x).toBe(b());
+      expect(x).toBeGreaterThanOrEqual(0);
+      expect(x).toBeLessThan(1);
+    }
+  });
+});
