@@ -1,5 +1,6 @@
 import { formatCents } from '@meal-planner/core';
 import { StyleSheet, Text, View } from 'react-native';
+import { Odometer } from './Odometer';
 import { colors, fonts, radius, space } from '../theme';
 
 /**
@@ -37,9 +38,11 @@ export function TotalsBar({
         <View style={styles.row}>
           <View style={styles.cell}>
             <Text style={styles.label}>{over ? 'Over budget' : 'Budget left'}</Text>
-            <Text testID="budget-left" style={[styles.value, over && { color: colors.inkWarning }]}>
-              {formatCents(Math.abs(budgetLeftCents))}
-            </Text>
+            <Odometer
+              testID="budget-left"
+              value={formatCents(Math.abs(budgetLeftCents))}
+              style={[styles.value, over && { color: colors.inkWarning }]}
+            />
             {budgetNote && (
               <Text
                 style={[styles.note, { color: delta > 0 ? colors.inkAccent : colors.inkWarning }]}
@@ -50,10 +53,15 @@ export function TotalsBar({
           </View>
           <View style={styles.cell}>
             <Text style={styles.label}>Calories planned</Text>
-            <Text testID="calories-planned" style={styles.value}>
-              {Math.round(caloriesPlanned).toLocaleString('en-US')}
-            </Text>
-            <Text style={styles.note}>{pct}% of target</Text>
+            <Odometer
+              testID="calories-planned"
+              value={Math.round(caloriesPlanned).toLocaleString('en-US')}
+              style={styles.value}
+            />
+            <View style={styles.noteRow}>
+              <Odometer value={`${pct}%`} style={styles.note} />
+              <Text style={styles.note}> of target</Text>
+            </View>
           </View>
         </View>
         {budgetCents !== undefined && (
@@ -101,6 +109,7 @@ const styles = StyleSheet.create({
     color: colors.surface,
     fontVariant: ['tabular-nums'],
   },
+  noteRow: { flexDirection: 'row', alignItems: 'center' },
   note: { fontFamily: fonts.medium, fontSize: 12, color: colors.inkMuted },
   track: {
     height: 8,
