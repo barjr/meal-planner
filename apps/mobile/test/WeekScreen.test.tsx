@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import { WeekScreen } from '../src/screens/WeekScreen';
 import { fakeApi, planResponse, renderWithState } from './fixtures';
 import { router } from './setup';
@@ -28,6 +28,16 @@ describe('WeekScreen', () => {
     expect(screen.getAllByRole('button', { name: /Tap to swap/ })).toHaveLength(21);
     expect(screen.getByTestId('calories-planned')).toHaveTextContent('25,200');
     expect(screen.getByText('$110.00 of $120.00')).toBeTruthy();
+  });
+
+  it('keeps the totals inside the scroll view, pinned below the header', async () => {
+    // Regression: the totals bar sat outside the scroll view and showed above the
+    // "This week" header on a phone.
+    await renderWithState(<WeekScreen />, { state: { plan: planResponse() } });
+    const scroll = screen.getByTestId('week-scroll');
+    expect(scroll.props.contentInsetAdjustmentBehavior).toBe('automatic');
+    expect(scroll.props.stickyHeaderIndices).toEqual([0]);
+    expect(within(scroll).getByLabelText('Plan totals')).toBeTruthy();
   });
 
   it('marks leftover lunches', async () => {

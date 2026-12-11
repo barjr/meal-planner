@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import { SwapScreen, withSwap } from '../src/screens/SwapScreen';
 import { fakeApi, planResponse, renderWithState, swapOption } from './fixtures';
 import { router, setParams } from './setup';
@@ -40,6 +40,13 @@ describe('SwapScreen', () => {
       day: 2,
       meal: 'dinner',
     });
+  });
+
+  it('pins the totals at the top of the list, below the header', async () => {
+    await setup();
+    const list = screen.getByTestId('swap-list');
+    expect(list.props.contentInsetAdjustmentBehavior).toBe('automatic');
+    expect(within(list).getByLabelText('Plan totals')).toBeTruthy();
   });
 
   it('flags over-budget recipes instead of hiding them', async () => {

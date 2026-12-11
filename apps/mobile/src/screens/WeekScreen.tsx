@@ -56,7 +56,7 @@ export function WeekScreen() {
 
   if (!current) {
     return (
-      <View style={styles.empty}>
+      <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.empty}>
         <Text style={text.title}>Plan your week</Text>
         <Text style={[text.body, { textAlign: 'center' }]}>
           We'll pick 21 meals that fit your {formatCents(state.profile.budgetCents)} budget at{' '}
@@ -65,19 +65,26 @@ export function WeekScreen() {
         {error && <Banner tone="danger">{error}</Banner>}
         <Button label="Plan my week" onPress={generate} busy={busy} />
         <Button label="Edit household" variant="secondary" onPress={() => router.push('/setup')} />
-      </View>
+      </ScrollView>
     );
   }
 
   const { plan, warnings = [] } = current;
   return (
-    <View style={{ flex: 1 }}>
+    // The totals bar is the first child of the scroll view and sticks to the top, and
+    // automatic content insets keep everything below the navigation header.
+    <ScrollView
+      testID="week-scroll"
+      contentInsetAdjustmentBehavior="automatic"
+      stickyHeaderIndices={[0]}
+      contentContainerStyle={{ paddingBottom: space.xl * 2 }}
+    >
       <TotalsBar
         budgetLeftCents={plan.budgetLeftCents}
         caloriesPlanned={plan.caloriesPlanned}
         calorieTarget={plan.calorieTarget}
       />
-      <ScrollView contentContainerStyle={styles.page}>
+      <View style={styles.page}>
         {!plan.withinBudget && (
           <Banner tone="danger">
             This plan is {formatCents(-plan.budgetLeftCents)} over your budget. Swap a meal for a
@@ -116,14 +123,14 @@ export function WeekScreen() {
         <Button label="Shopping list" onPress={() => router.push('/shopping')} />
         <Button label="Plan a new week" variant="secondary" onPress={generate} busy={busy} />
         <Button label="Edit household" variant="secondary" onPress={() => router.push('/setup')} />
-      </ScrollView>
-    </View>
+      </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  page: { padding: space.lg, gap: space.md, paddingBottom: space.xl * 2 },
-  empty: { flex: 1, justifyContent: 'center', padding: space.xl, gap: space.lg },
+  page: { padding: space.lg, gap: space.md },
+  empty: { flexGrow: 1, justifyContent: 'center', padding: space.xl, gap: space.lg },
   meal: { flexDirection: 'row', alignItems: 'center', paddingVertical: space.sm, gap: space.md },
   mealLabel: { width: 72 },
   chevron: { fontSize: 22, color: colors.muted },

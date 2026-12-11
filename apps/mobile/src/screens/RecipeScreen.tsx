@@ -33,7 +33,7 @@ export function RecipeScreen() {
   const n = recipe.nutrition;
 
   return (
-    <ScrollView contentContainerStyle={styles.page}>
+    <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.page}>
       <Text style={text.title}>{recipe.name}</Text>
       {recipe.creator && (
         <Text

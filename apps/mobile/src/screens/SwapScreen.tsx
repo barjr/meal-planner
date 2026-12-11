@@ -77,75 +77,82 @@ export function SwapScreen() {
 
   const shown = preview ?? options?.find((o) => o.isCurrent) ?? null;
   return (
-    <View style={{ flex: 1 }}>
-      <TotalsBar
-        budgetLeftCents={shown?.budgetLeftCents ?? current.plan.budgetLeftCents}
-        caloriesPlanned={shown?.caloriesPlanned ?? current.plan.caloriesPlanned}
-        calorieTarget={current.plan.calorieTarget}
-      />
-      <Text style={[text.muted, styles.caption]}>
-        {DAY_NAMES[day]} {meal}. Tap a recipe to see the new totals, tap again to swap.
-      </Text>
-      {error && (
-        <View style={styles.caption}>
-          <Banner tone="danger">{error}</Banner>
+    // Totals stay pinned at the top; automatic insets keep the list below the header.
+    <FlatList
+      testID="swap-list"
+      contentInsetAdjustmentBehavior="automatic"
+      stickyHeaderIndices={[0]}
+      data={options ?? []}
+      keyExtractor={(o) => o.recipeId}
+      ListHeaderComponent={
+        <View style={{ backgroundColor: colors.background }}>
+          <TotalsBar
+            budgetLeftCents={shown?.budgetLeftCents ?? current.plan.budgetLeftCents}
+            caloriesPlanned={shown?.caloriesPlanned ?? current.plan.caloriesPlanned}
+            calorieTarget={current.plan.calorieTarget}
+          />
+          <Text style={[text.muted, styles.caption]}>
+            {DAY_NAMES[day]} {meal}. Tap a recipe to see the new totals, tap again to swap.
+          </Text>
+          {error && (
+            <View style={styles.caption}>
+              <Banner tone="danger">{error}</Banner>
+            </View>
+          )}
         </View>
-      )}
-      {!options && !error && <ActivityIndicator style={{ marginTop: space.xl }} />}
-      {options && (
-        <FlatList
-          data={options}
-          keyExtractor={(o) => o.recipeId}
-          contentContainerStyle={styles.list}
-          renderItem={({ item }) => {
-            const selected = preview?.recipeId === item.recipeId;
-            return (
+      }
+      ListEmptyComponent={
+        !options && !error ? <ActivityIndicator style={{ marginTop: space.xl }} /> : undefined
+      }
+      contentContainerStyle={{ paddingBottom: space.xl * 2 }}
+      renderItem={({ item }) => {
+        const selected = preview?.recipeId === item.recipeId;
+        return (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${item.name}${item.isCurrent ? ', current choice' : ''}${item.overBudget ? ', over budget' : ''}`}
+            accessibilityState={{ selected }}
+            onPress={() => (selected ? choose(item) : setPreview(item))}
+            style={[styles.option, selected && styles.selected, item.overBudget && styles.over]}
+          >
+            <View style={{ flex: 1 }}>
+              <Text style={text.body}>
+                {item.name}
+                {item.isCurrent ? ' (current)' : ''}
+              </Text>
+              <Text style={item.overBudget ? text.danger : text.muted}>
+                {item.overBudget
+                  ? `Over budget by ${formatCents(-item.budgetLeftCents)}`
+                  : `${formatCents(item.budgetLeftCents)} left`}
+                {' · '}
+                {Math.round(item.caloriesPlanned).toLocaleString('en-US')} cal planned
+              </Text>
+            </View>
+            {saving === item.recipeId ? (
+              <ActivityIndicator />
+            ) : (
               <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`${item.name}${item.isCurrent ? ', current choice' : ''}${item.overBudget ? ', over budget' : ''}`}
-                accessibilityState={{ selected }}
-                onPress={() => (selected ? choose(item) : setPreview(item))}
-                style={[styles.option, selected && styles.selected, item.overBudget && styles.over]}
+                accessibilityRole="link"
+                accessibilityLabel={`View ${item.name} recipe`}
+                onPress={() => router.push(`/recipe/${item.recipeId}`)}
+                hitSlop={8}
               >
-                <View style={{ flex: 1 }}>
-                  <Text style={text.body}>
-                    {item.name}
-                    {item.isCurrent ? ' (current)' : ''}
-                  </Text>
-                  <Text style={item.overBudget ? text.danger : text.muted}>
-                    {item.overBudget
-                      ? `Over budget by ${formatCents(-item.budgetLeftCents)}`
-                      : `${formatCents(item.budgetLeftCents)} left`}
-                    {' · '}
-                    {Math.round(item.caloriesPlanned).toLocaleString('en-US')} cal planned
-                  </Text>
-                </View>
-                {saving === item.recipeId ? (
-                  <ActivityIndicator />
-                ) : (
-                  <Pressable
-                    accessibilityRole="link"
-                    accessibilityLabel={`View ${item.name} recipe`}
-                    onPress={() => router.push(`/recipe/${item.recipeId}`)}
-                    hitSlop={8}
-                  >
-                    <Text style={styles.link}>Recipe</Text>
-                  </Pressable>
-                )}
+                <Text style={styles.link}>Recipe</Text>
               </Pressable>
-            );
-          }}
-        />
-      )}
-    </View>
+            )}
+          </Pressable>
+        );
+      }}
+    />
   );
 }
 
 const styles = StyleSheet.create({
   page: { padding: space.lg },
-  caption: { paddingHorizontal: space.lg, paddingTop: space.md },
-  list: { padding: space.lg, gap: space.sm },
+  caption: { paddingHorizontal: space.lg, paddingVertical: space.sm },
   option: {
+    marginHorizontal: space.lg,
+    marginTop: space.sm,
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.md,

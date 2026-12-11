@@ -123,7 +123,11 @@ export function SetupScreen() {
   }
 
   return (
-    <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
+    <ScrollView
+      contentInsetAdjustmentBehavior="automatic"
+      contentContainerStyle={styles.page}
+      keyboardShouldPersistTaps="handled"
+    >
       <Card>
         <Text style={text.heading}>Weekly grocery budget</Text>
         <View style={styles.row}>

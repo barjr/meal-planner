@@ -12,6 +12,9 @@ export default function RootLayout() {
         <Stack
           screenOptions={{
             headerTintColor: colors.primary,
+            // A solid header, so screen content always starts below it.
+            headerTransparent: false,
+            headerStyle: { backgroundColor: colors.surface },
             headerTitleStyle: { color: colors.text },
             contentStyle: { backgroundColor: colors.background },
           }}

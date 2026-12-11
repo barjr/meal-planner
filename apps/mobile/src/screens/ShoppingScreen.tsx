@@ -53,6 +53,7 @@ export function ShoppingScreen() {
 
   return (
     <SectionList
+      contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={{ paddingBottom: space.xl * 2 }}
       sections={plan.shoppingList.sections.map((s) => ({
         title: SECTION_LABELS[s.section],
