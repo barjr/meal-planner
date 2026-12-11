@@ -4,10 +4,10 @@ A mobile app that plans a week of breakfasts, lunches and dinners for a househol
 **within a grocery budget**, using **live prices from the user's nearby Kroger store**,
 while hitting each person's calorie target and respecting dietary restrictions.
 
-> **Status: Phase 2 of 4.** The data model, curated recipes, Kroger integration with a
-> daily price cache, the REST API and the meal planner are done and tested. Mobile
-> screens (Phase 3) and TikTok credits, deployment and polish (Phase 4) come next.
-> Screenshots and a demo GIF will be added as those phases land.
+> **Status: Phase 3 of 4.** The data model, curated recipes, Kroger integration with a
+> daily price cache, the REST API, the meal planner and the mobile app are done and
+> tested. TikTok credits, deployment and polish (Phase 4) come next, along with
+> screenshots and a demo GIF.
 
 ## What it does (target for v1)
 
@@ -54,7 +54,7 @@ flowchart LR
 ```
 apps/
   api/            REST API, migrations, seed data, Kroger integration
-  mobile/         Expo app (Phase 3)
+  mobile/         Expo app: setup, week, swap, recipe and shopping list screens
 packages/
   core/           Shared domain logic (no I/O)
 docs/             Design notes and how-tos
@@ -142,6 +142,17 @@ curl "localhost:3000/recipes/turkey-chili/cost?locationId=MOCK-001&servings=8"
 curl "localhost:3000/recipes/black-bean-tacos/cost?locationId=MOCK-002"
 ```
 
+### Running the app on your phone
+
+With the API running, start Expo and scan the QR code with Expo Go (SDK 58):
+
+```bash
+pnpm dev:mobile
+```
+
+Your phone and computer need to be on the same Wi-Fi. Details in
+[apps/mobile/README.md](apps/mobile/README.md).
+
 ### Switching to live Kroger prices
 
 1. Register an app at [developer.kroger.com](https://developer.kroger.com) (Production
@@ -178,10 +189,11 @@ pnpm typecheck   # strict TypeScript across the workspace
 TEST_DATABASE_URL=postgres://planner:planner@localhost:5432/meal_planner_test pnpm test
 ```
 
-267 tests today: the planner, cost model and diet rules in `core`, the price cache and substitution
+310 tests today: the planner, cost model and diet rules in `core`, the price cache and substitution
 logic, the live Kroger client against a scripted fake (auth, token refresh, batching,
 response parsing), seed data validation (every ingredient mapped, calories consistent
-with macros, diet coverage), and HTTP integration tests against real Postgres. Without
+with macros, diet coverage), HTTP integration tests against real Postgres, and mobile
+screen tests with React Native Testing Library. Without
 `TEST_DATABASE_URL` the integration suite is skipped. GitHub Actions runs everything on
 every push.
 
