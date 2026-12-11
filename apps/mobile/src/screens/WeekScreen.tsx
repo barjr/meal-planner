@@ -1,15 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { formatCents, MEAL_TYPES, type MealType } from '@meal-planner/core';
 import { useRouter } from 'expo-router';
-import { useRef, useState, type ComponentProps } from 'react';
-import {
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-  type ScrollViewInstance,
-} from 'react-native';
+import { useState, type ComponentProps } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { Meal } from '../api/types';
 import { Odometer } from '../components/Odometer';
 import { TotalsBar } from '../components/TotalsBar';
@@ -18,6 +11,21 @@ import { isProfileComplete, useApp } from '../state/AppState';
 import { colors, DAY_NAMES, fonts, radius, space, text } from '../theme';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
+
+const DAY_FULL_NAMES = [
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+  'Sunday',
+];
+
+/** The plan's day index (0 = Monday) for a date, today by default. */
+export function todayIndex(date: Date = new Date()): number {
+  return (date.getDay() + 6) % 7;
+}
 
 const MEAL_LABELS: Record<MealType, string> = {
   breakfast: 'Breakfast',
@@ -106,9 +114,8 @@ export function WeekScreen() {
   const { state, api, setPlan, planRequest } = useApp();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [activeDay, setActiveDay] = useState(0);
-  const scrollRef = useRef<ScrollViewInstance>(null);
-  const dayOffsets = useRef<number[]>([]);
+  // Open on today's weekday; the choice stays put while you swap meals and come back.
+  const [activeDay, setActiveDay] = useState(() => todayIndex());
   const current = state.plan;
 
   async function generate() {
@@ -121,13 +128,6 @@ export function WeekScreen() {
     } finally {
       setBusy(false);
     }
-  }
-
-  function jumpTo(day: number) {
-    setActiveDay(day);
-    const y = dayOffsets.current[day];
-    // Leave room for the pinned totals card above the day.
-    if (y !== undefined) scrollRef.current?.scrollTo({ y: Math.max(0, y - 150), animated: true });
   }
 
   if (!isProfileComplete(state.profile)) {
@@ -168,7 +168,6 @@ export function WeekScreen() {
     // The totals card is the first child of the scroll view and sticks to the top, and
     // automatic content insets keep everything below the navigation header.
     <ScrollView
-      ref={scrollRef}
       testID="week-scroll"
       contentInsetAdjustmentBehavior="automatic"
       stickyHeaderIndices={[0]}
@@ -213,9 +212,9 @@ export function WeekScreen() {
               <Pressable
                 key={day}
                 accessibilityRole="tab"
-                accessibilityLabel={`Jump to ${day}`}
+                accessibilityLabel={`Show ${DAY_FULL_NAMES[d]}`}
                 accessibilityState={{ selected: on }}
-                onPress={() => jumpTo(d)}
+                onPress={() => setActiveDay(d)}
                 style={[styles.day, on && styles.dayActive]}
               >
                 <Text style={[styles.dayText, on && styles.dayTextActive]}>{day}</Text>
@@ -224,33 +223,25 @@ export function WeekScreen() {
           })}
         </View>
 
-        {DAY_NAMES.map((day, d) => (
-          <View
-            key={day}
-            style={styles.daySection}
-            onLayout={(e) => {
-              dayOffsets.current[d] = e.nativeEvent.layout.y;
-            }}
-          >
-            <Text style={styles.dayHeading}>{day}</Text>
-            <View style={styles.dayCard}>
-              {MEAL_TYPES.map((meal, i) => {
-                const m = plan.meals.find((x) => x.day === d && x.meal === meal);
-                // A snack nobody needs (everyone is at their target already) is hidden.
-                if (!m || (meal === 'snack' && m.servings === 0)) return null;
-                return (
-                  <View key={meal} style={i > 0 && styles.divider}>
-                    <MealRow
-                      meal={m}
-                      eaters={meal === 'snack' ? snackEaters(plan.members) : undefined}
-                      onPress={() => router.push(`/swap/${d}/${meal}`)}
-                    />
-                  </View>
-                );
-              })}
-            </View>
+        <View style={styles.daySection}>
+          <Text style={styles.dayHeading}>{DAY_FULL_NAMES[activeDay]}</Text>
+          <View style={styles.dayCard}>
+            {MEAL_TYPES.map((meal, i) => {
+              const m = plan.meals.find((x) => x.day === activeDay && x.meal === meal);
+              // A snack nobody needs (everyone is at their target already) is hidden.
+              if (!m || (meal === 'snack' && m.servings === 0)) return null;
+              return (
+                <View key={meal} style={i > 0 && styles.divider}>
+                  <MealRow
+                    meal={m}
+                    eaters={meal === 'snack' ? snackEaters(plan.members) : undefined}
+                    onPress={() => router.push(`/swap/${activeDay}/${meal}`)}
+                  />
+                </View>
+              );
+            })}
           </View>
-        ))}
+        </View>
 
         <Button label="Plan a new week" variant="secondary" onPress={generate} busy={busy} />
       </View>
