@@ -168,6 +168,8 @@ export function fakeApi(overrides: Partial<Api> = {}): jest.Mocked<Api> {
     createPlan: jest.fn().mockResolvedValue(planResponse()),
     evaluatePlan: jest.fn().mockResolvedValue(planResponse()),
     swapOptions: jest.fn().mockResolvedValue([]),
+    searchRecipes: jest.fn().mockResolvedValue({ results: [], total: 0, offset: 0 }),
+    getDiscoverRecipe: jest.fn(),
     ...overrides,
   } as jest.Mocked<Api>;
 }

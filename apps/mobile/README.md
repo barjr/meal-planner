@@ -5,17 +5,20 @@ our API and never holds Kroger credentials.
 
 ## Screens
 
-Three tabs are always one tap away: **This week**, **Shopping list** and **Household**.
+Four tabs are always one tap away: **This week**, **Shopping list**, **Discover** and
+**Household**.
 Swapping a meal and viewing a recipe open on top and return with Back, so the
 navigation stack never grows as you plan new weeks or edit the household.
 
 | Route                | Screen                                                                                                                                                                                                                                                          |
 | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `/week` (tab)        | Week at a glance: 21 meals plus a daily snack (with who eats how many servings), "1 serving = X cal" with a plain amount for each, running budget left and calories planned, each person's snacks a day, warnings. "Plan a new week" replaces the plan in place |
-| `/shopping` (tab)    | Shopping list grouped by store section, with per-item prices, total and when prices were last updated                                                                                                                                                           |
+| `/shopping` (tab)    | Shopping list grouped by store section, with per-item prices and price per oz or item, total and when prices were last updated                                                                                                                                  |
+| `/discover` (tab)    | Search recipes from other websites through Spoonacular, optionally matching the household's diets. Saved recipes show before you search                                                                                                                         |
 | `/setup` (tab)       | Weekly budget, household members (daily calories and diets), ZIP code and Kroger store, staples already in the pantry                                                                                                                                           |
 | `/swap/[day]/[meal]` | Every recipe that fits the slot. Tap once to preview the new budget left and calories, tap again to swap. Over-budget recipes are flagged, not hidden                                                                                                           |
-| `/recipe/[id]`       | Nutrition per serving, ingredients, steps and creator credit                                                                                                                                                                                                    |
+| `/recipe/[id]`       | Your serving ("1 1/2 cups · 300 cal"), nutrition per serving, ingredients, steps and creator credit                                                                                                                                                             |
+| `/discover/[id]`     | A Spoonacular recipe, fetched live: serving calories, ingredients, steps, a link to the original site and a Save button                                                                                                                                         |
 
 The household profile and current plan are saved on the phone (AsyncStorage). There
 are no accounts in v1.
