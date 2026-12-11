@@ -173,6 +173,26 @@ Your phone and computer need to be on the same Wi-Fi. Details in
    size before applying. Until a product is mapped, live mode reports it as `unmapped`.
    The shopping list shows each item's price per unit so shoppers can compare on the shelf.
 
+### Turning on "Add to Kroger cart"
+
+The shopping list's **Add to Kroger cart** button signs the shopper in with Kroger
+once, then puts every item (minus staples already in the pantry) in their kroger.com
+cart for pickup. They choose a pickup time and pay on kroger.com. In mock mode the
+whole flow runs without Kroger, with a pretend cart.
+
+1. At [developer.kroger.com](https://developer.kroger.com), open your app and make
+   sure the **Cart** and **Identity (Profile)** APIs are turned on, next to Products
+   and Locations.
+2. Add a **redirect URI** for your app: this server's `/kroger/callback`, for example
+   `http://localhost:3000/kroger/callback` while developing. Kroger sends shoppers back
+   there after they sign in, so it must be reachable from the phone; for a phone on
+   Wi-Fi use your computer's address or an HTTPS tunnel instead of `localhost`.
+3. Put the same URL in `apps/api/.env` as `KROGER_REDIRECT_URI` and restart the API.
+
+Kroger's tokens stay on the server (in `kroger_sessions`, keyed by a hashed session
+id). The app only holds that session id, in the phone's secure storage, and gets it
+through a one-time code so it never appears in a browser URL.
+
 ## API
 
 | Method and path                                  | Description                                                                                                                                                                                                        |
@@ -186,6 +206,11 @@ Your phone and computer need to be on the same Wi-Fi. Details in
 | `POST /plans`                                    | Plan a week. Body: `locationId`, `budgetCents`, `members` (`name`, `dailyCalories`, `restrictions`), optional `ownedStaples` and `seed`. Returns meals, calories per person and a shopping list grouped by section |
 | `POST /plans/evaluate`                           | Re-score a user-edited plan (`selection`)                                                                                                                                                                          |
 | `POST /plans/swap-options`                       | Every recipe for one slot with the resulting cost, budget left and calories; over-budget options are flagged, not hidden                                                                                           |
+| `GET /kroger/connect?returnTo=`                  | Start Kroger sign-in; redirects to Kroger, then back into the app with a one-time code                                                                                                                             |
+| `GET /kroger/callback`                           | Where Kroger returns the shopper (the registered redirect URI)                                                                                                                                                     |
+| `POST /kroger/session`                           | Swap the one-time code for a session id                                                                                                                                                                            |
+| `GET /kroger/session`, `DELETE /kroger/session`  | Check or end a Kroger sign-in (session id as a Bearer token)                                                                                                                                                       |
+| `POST /cart`                                     | Add `items` (`productId`, `quantity`) to the shopper's Kroger cart for pickup; lists products not yet matched to Kroger                                                                                            |
 
 ## Testing
 
@@ -195,7 +220,7 @@ pnpm typecheck   # strict TypeScript across the workspace
 TEST_DATABASE_URL=postgres://planner:planner@localhost:5432/meal_planner_test pnpm test
 ```
 
-359 tests today: the planner, cost model and diet rules in `core`, the price cache and substitution
+381 tests today: the planner, cost model and diet rules in `core`, the price cache and substitution
 logic, the live Kroger client against a scripted fake (auth, token refresh, batching,
 response parsing), seed data validation (every ingredient mapped, calories consistent
 with macros, diet coverage), HTTP integration tests against real Postgres, and mobile

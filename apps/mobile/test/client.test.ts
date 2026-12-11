@@ -56,6 +56,23 @@ describe('createApi', () => {
     });
   });
 
+  it('sends the Kroger session as a bearer token when adding to the cart', async () => {
+    const fetchFn = respond(200, { added: 1 });
+    const api = createApi('http://x', fetchFn);
+    await api.addToCart('sess', [{ productId: 'onion', quantity: 2 }]);
+    const [url, init] = fetchFn.mock.calls[0];
+    expect(url).toBe('http://x/cart');
+    expect(init.method).toBe('POST');
+    expect(init.headers.Authorization).toBe('Bearer sess');
+    expect(JSON.parse(init.body)).toEqual({
+      items: [{ productId: 'onion', quantity: 2 }],
+      modality: 'PICKUP',
+    });
+    expect(api.krogerConnectUrl('exp://h/--/kroger-connected')).toBe(
+      'http://x/kroger/connect?returnTo=exp%3A%2F%2Fh%2F--%2Fkroger-connected',
+    );
+  });
+
   it('encodes the ZIP code in the store search', async () => {
     const fetchFn = respond(200, { stores: [] });
     await createApi('http://x', fetchFn).findStores('45202');

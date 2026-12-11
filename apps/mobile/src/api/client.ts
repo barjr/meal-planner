@@ -1,5 +1,13 @@
 import Constants from 'expo-constants';
-import type { PlanRequest, PlanResponse, Recipe, Selection, Store, SwapOption } from './types';
+import type {
+  CartResult,
+  PlanRequest,
+  PlanResponse,
+  Recipe,
+  Selection,
+  Store,
+  SwapOption,
+} from './types';
 
 /**
  * Where the API lives. EXPO_PUBLIC_API_URL wins; in development we fall back to the
@@ -63,6 +71,24 @@ export function createApi(baseUrl: string = apiBaseUrl(), fetchFn: FetchFn = fet
         selection,
         slot,
       }).then((r) => r.options),
+
+    // Kroger sign-in and cart. The session id is a bearer secret for our server only;
+    // Kroger's own tokens never reach the phone.
+    krogerConnectUrl: (returnTo: string) =>
+      `${baseUrl}/kroger/connect?${new URLSearchParams({ returnTo }).toString()}`,
+    exchangeKrogerCode: (code: string) =>
+      post<{ sessionId: string }>('/kroger/session', { code }).then((r) => r.sessionId),
+    signOutKroger: (sessionId: string) =>
+      request<unknown>('/kroger/session', {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${sessionId}` },
+      }).catch(() => undefined),
+    addToCart: (sessionId: string, items: Array<{ productId: string; quantity: number }>) =>
+      request<CartResult>('/cart', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${sessionId}` },
+        body: JSON.stringify({ items, modality: 'PICKUP' }),
+      }),
   };
 }
 
