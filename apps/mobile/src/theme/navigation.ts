@@ -8,13 +8,12 @@ export const headerOptions = {
 } as const;
 
 /**
- * Header for the root screen of a tab: a large title on iOS that collapses as you
- * scroll, over the page background, so content slides under the glass tab bar.
+ * Header for the root screen of a tab: a standard, always-visible title in the display
+ * font. Large collapsing titles left an empty band above the first card at the top of
+ * the scroll on iOS, with the title only appearing once you scrolled, so they're off.
  */
 export const tabRootHeaderOptions = {
   ...headerOptions,
-  headerLargeTitle: true,
-  headerLargeTitleShadowVisible: false,
-  headerLargeStyle: { backgroundColor: colors.background },
-  headerLargeTitleStyle: { fontFamily: fonts.display, color: colors.text },
+  headerTitleAlign: 'left',
+  headerTitleStyle: { fontFamily: fonts.display, fontSize: 22, color: colors.text },
 } as const;
