@@ -7,6 +7,9 @@ import { headerOptions } from '../../theme/navigation';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
+const PILL_WIDTH = 56;
+const PILL_HEIGHT = 28;
+
 /** Outline icon, filled with a soft pill behind it when its tab is active. */
 const icon =
   (name: IconName, activeName: IconName) =>
@@ -30,6 +33,9 @@ export default function TabsLayout() {
         headerTitleAlign: 'left',
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.muted,
+        // The icon box is only ~24-31 pt wide by default. On iOS and Android the pill's
+        // padding would squeeze the icon to zero width there, so make room for it.
+        tabBarIconStyle: { width: PILL_WIDTH, height: PILL_HEIGHT },
         tabBarLabelStyle: { fontFamily: fonts.semibold, fontSize: 11, lineHeight: 14 },
         tabBarStyle: {
           backgroundColor: colors.surface,
@@ -55,6 +61,12 @@ export default function TabsLayout() {
 }
 
 const styles = StyleSheet.create({
-  pill: { paddingHorizontal: 16, borderRadius: radius.pill },
+  pill: {
+    width: PILL_WIDTH,
+    height: PILL_HEIGHT,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radius.pill,
+  },
   pillActive: { backgroundColor: colors.primarySoft },
 });
