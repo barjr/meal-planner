@@ -8,7 +8,7 @@ import { Banner, Button, Card } from '../components/ui';
 import { useApp, type Profile } from '../state/AppState';
 import { colors, fonts, radius, space, text } from '../theme';
 
-const DIET_LABELS: Record<DietTag, string> = {
+export const DIET_LABELS: Record<DietTag, string> = {
   vegetarian: 'Vegetarian',
   vegan: 'Vegan',
   'gluten-free': 'Gluten-free',
@@ -58,8 +58,15 @@ export function validate(budget: string, members: MemberDraft[], store: Store | 
 }
 
 export function SetupScreen() {
+  const { state } = useApp();
+  // The form copies the profile when it mounts, so start it afresh whenever the profile
+  // changes elsewhere (for example after rerunning setup).
+  return <SetupForm key={JSON.stringify(state.profile)} />;
+}
+
+function SetupForm() {
   const router = useRouter();
-  const { state, api, saveProfile } = useApp();
+  const { state, api, saveProfile, startOnboarding } = useApp();
   const { profile } = state;
 
   const [budget, setBudget] = useState(String(profile.budgetCents / 100));
@@ -239,6 +246,14 @@ export function SetupScreen() {
 
       {showErrors && errors.length > 0 && <Banner tone="danger">{errors.join('\n')}</Banner>}
       <Button label="Save and plan my week" onPress={save} />
+      <Button
+        label="Run setup again"
+        variant="secondary"
+        onPress={() => {
+          startOnboarding(1);
+          router.push('/onboarding');
+        }}
+      />
     </ScrollView>
   );
 }

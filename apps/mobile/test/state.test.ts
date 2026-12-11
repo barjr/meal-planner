@@ -3,11 +3,18 @@ import {
   isCurrentPlan,
   isProfileComplete,
   reducer,
+  savedOnboarded,
   type State,
 } from '../src/state/AppState';
 import { planResponse, store } from './fixtures';
 
-const base: State = { loaded: true, profile: { ...EMPTY_PROFILE, store }, plan: planResponse() };
+const base: State = {
+  loaded: true,
+  profile: { ...EMPTY_PROFILE, store },
+  plan: planResponse(),
+  onboarded: true,
+  onboarding: null,
+};
 
 describe('reducer', () => {
   it('clears the plan when the household changes', () => {
@@ -20,7 +27,16 @@ describe('reducer', () => {
   });
 
   it('keeps defaults when nothing was saved', () => {
-    const next = reducer({ ...base, loaded: false }, { type: 'loaded', profile: null, plan: null });
+    const next = reducer(
+      { ...base, loaded: false },
+      {
+        type: 'loaded',
+        profile: null,
+        plan: null,
+        onboarded: false,
+        onboarding: null,
+      },
+    );
     expect(next.loaded).toBe(true);
     expect(next.profile).toBe(base.profile);
   });
@@ -28,6 +44,50 @@ describe('reducer', () => {
   it('stores a new plan', () => {
     const plan = planResponse({ costCents: 1 });
     expect(reducer(base, { type: 'setPlan', plan }).plan).toBe(plan);
+  });
+});
+
+describe('onboarding', () => {
+  it('starts from the current answers, so rerunning setup edits them', () => {
+    const next = reducer(base, { type: 'startOnboarding', step: 1 });
+    expect(next.onboarding).toEqual({ step: 1, draft: base.profile });
+    // The existing plan and profile stay until setup is finished.
+    expect(next.plan).toBe(base.plan);
+  });
+
+  it('saves the step and answers as you go', () => {
+    const started = reducer(
+      { ...base, onboarded: false },
+      { type: 'updateOnboarding', patch: { step: 2 } },
+    );
+    expect(started.onboarding).toEqual({ step: 2, draft: base.profile });
+    const draft = { ...base.profile, budgetCents: 8000 };
+    const next = reducer(started, { type: 'updateOnboarding', patch: { draft } });
+    expect(next.onboarding).toEqual({ step: 2, draft });
+  });
+
+  it('finishing saves the profile, clears the old plan and the draft', () => {
+    const profile = { ...base.profile, budgetCents: 15000 };
+    const next = reducer(
+      { ...base, onboarded: false, onboarding: { step: 5, draft: profile } },
+      { type: 'finishOnboarding', profile },
+    );
+    expect(next).toMatchObject({ profile, plan: null, onboarded: true, onboarding: null });
+  });
+
+  it('skipping keeps the profile and stops asking', () => {
+    const next = reducer(
+      { ...base, onboarded: false, onboarding: { step: 3, draft: base.profile } },
+      { type: 'skipOnboarding' },
+    );
+    expect(next).toMatchObject({ profile: base.profile, onboarded: true, onboarding: null });
+  });
+
+  it('treats a household finished before setup existed as onboarded', () => {
+    expect(savedOnboarded({ profile: { ...EMPTY_PROFILE, store } })).toBe(true);
+    expect(savedOnboarded({ profile: EMPTY_PROFILE })).toBe(false);
+    expect(savedOnboarded({})).toBe(false);
+    expect(savedOnboarded({ onboarded: false, profile: { ...EMPTY_PROFILE, store } })).toBe(false);
   });
 });
 

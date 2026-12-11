@@ -6,6 +6,7 @@ import type { Selection, SwapOption } from '../api/types';
 import { TotalsBar } from '../components/TotalsBar';
 import { Badge, Banner } from '../components/ui';
 import { useApp } from '../state/AppState';
+import { recipeHref } from '../state/discoverPlan';
 import { colors, DAY_NAMES, fonts, radius, space, text } from '../theme';
 
 export function withSwap(
@@ -146,7 +147,7 @@ export function SwapScreen() {
               <Pressable
                 accessibilityRole="link"
                 accessibilityLabel={`View ${item.name} recipe`}
-                onPress={() => router.push(`/recipe/${item.recipeId}`)}
+                onPress={() => router.push(recipeHref(item.recipeId))}
                 hitSlop={8}
                 style={styles.linkButton}
               >

@@ -1,13 +1,14 @@
-import type { DietTag } from '@meal-planner/core';
+import type { DietTag, Nutrition } from '@meal-planner/core';
 
 /**
  * Recipe discovery through the Spoonacular API.
  *
  * This is deliberately not a planner RecipeSource. Spoonacular's terms only allow us
  * to keep a recipe's id, title and image URL; everything else (ingredients, steps,
- * nutrition) may not be stored, and caching needs their written permission and lasts
- * at most an hour. The planner needs stored, Kroger-mapped ingredients, so it keeps
- * using our curated recipes, and Spoonacular recipes are fetched live for browsing.
+ * nutrition) may not be stored, and may be cached for at most an hour. So the planner
+ * keeps using our curated recipes, and a Spoonacular recipe added to a week is kept
+ * as its id only: its ingredients and nutrition are looked up again (through the
+ * one-hour cache below) whenever that week is priced. See ./plannerRecipes.ts.
  *
  * Every result carries the original source's name and link, which the terms require
  * us to show, and the app shows a "Powered by spoonacular" backlink (free plan).
@@ -38,10 +39,40 @@ export interface DiscoverQuery {
   offset?: number;
 }
 
+/** One ingredient as Spoonacular measured it, for matching to a store product. */
+export interface DiscoverIngredient {
+  /** Plain ingredient name, e.g. "olive oil". */
+  name: string;
+  /** The line as the recipe wrote it, e.g. "2 tbsp extra-virgin olive oil". */
+  original: string;
+  amount: number;
+  unit: string;
+  /** The same amount in metric units, when Spoonacular could convert it. */
+  metric: { amount: number; unit: string } | null;
+  /** Spoonacular's grocery aisle, e.g. "Produce" or "Spices and Seasonings". */
+  aisle: string | null;
+}
+
+/** What the planner needs from a Spoonacular recipe. Never stored; see above. */
+export interface PlanningRecipe {
+  id: number;
+  title: string;
+  servings: number;
+  /** Per serving. */
+  nutrition: Nutrition;
+  readyInMinutes: number | null;
+  ingredients: DiscoverIngredient[];
+}
+
 export interface DiscoverSource {
   search(q: DiscoverQuery): Promise<{ results: DiscoverSummary[]; total: number }>;
   get(id: number): Promise<DiscoverRecipe | null>;
+  /** Ingredients and nutrition for pricing a week; null if the recipe is gone. */
+  getForPlanning(id: number): Promise<PlanningRecipe | null>;
 }
+
+/** Spoonacular allows caching its data for at most one hour. */
+export const SPOONACULAR_CACHE_MS = 60 * 60 * 1000;
 
 export class SpoonacularError extends Error {
   constructor(
@@ -91,7 +122,15 @@ interface SpoonacularInfo {
   sourceName?: string | null;
   sourceUrl?: string | null;
   diets?: string[];
-  extendedIngredients?: Array<{ original?: string }>;
+  extendedIngredients?: Array<{
+    original?: string;
+    name?: string;
+    nameClean?: string | null;
+    amount?: number;
+    unit?: string;
+    aisle?: string | null;
+    measures?: { metric?: { amount?: number; unitShort?: string } };
+  }>;
   analyzedInstructions?: Array<{ steps?: Array<{ step?: string }> }>;
   nutrition?: { nutrients?: Array<{ name: string; amount: number }> };
 }
@@ -101,13 +140,22 @@ type FetchFn = typeof fetch;
 export class SpoonacularClient implements DiscoverSource {
   private readonly baseUrl: string;
   private readonly fetchFn: FetchFn;
+  private readonly now: () => number;
+  /**
+   * Recipe details by id, in memory only and for at most an hour (Spoonacular's limit).
+   * Opening a recipe and then pricing a week with it costs one API call, not two, which
+   * matters on the free plan's 50 points a day.
+   */
+  private readonly cache = new Map<number, { at: number; info: SpoonacularInfo | null }>();
+  private static readonly MAX_CACHED = 500;
 
   constructor(
     private readonly apiKey: string | undefined,
-    opts: { baseUrl?: string; fetchFn?: FetchFn } = {},
+    opts: { baseUrl?: string; fetchFn?: FetchFn; now?: () => number } = {},
   ) {
     this.baseUrl = (opts.baseUrl ?? 'https://api.spoonacular.com').replace(/\/$/, '');
     this.fetchFn = opts.fetchFn ?? fetch;
+    this.now = opts.now ?? Date.now;
   }
 
   async search(q: DiscoverQuery): Promise<{ results: DiscoverSummary[]; total: number }> {
@@ -127,15 +175,36 @@ export class SpoonacularClient implements DiscoverSource {
   }
 
   async get(id: number): Promise<DiscoverRecipe | null> {
+    const info = await this.information(id);
+    return info && toRecipe(info);
+  }
+
+  async getForPlanning(id: number): Promise<PlanningRecipe | null> {
+    const info = await this.information(id);
+    return info && toPlanningRecipe(info);
+  }
+
+  private async information(id: number): Promise<SpoonacularInfo | null> {
+    const hit = this.cache.get(id);
+    if (hit && this.now() - hit.at < SPOONACULAR_CACHE_MS) return hit.info;
+    let info: SpoonacularInfo | null;
     try {
-      const r = await this.request<SpoonacularInfo>(`/recipes/${id}/information`, {
+      info = await this.request<SpoonacularInfo>(`/recipes/${id}/information`, {
         includeNutrition: 'true',
       });
-      return toRecipe(r);
     } catch (err) {
-      if (err instanceof SpoonacularError && err.status === 404) return null;
-      throw err;
+      if (!(err instanceof SpoonacularError && err.status === 404)) throw err;
+      info = null;
     }
+    this.cache.delete(id);
+    this.cache.set(id, { at: this.now(), info });
+    // Drop expired entries, and the oldest ones past the size cap (Maps keep insertion order).
+    for (const [key, entry] of this.cache) {
+      const expired = this.now() - entry.at >= SPOONACULAR_CACHE_MS;
+      if (!expired && this.cache.size <= SpoonacularClient.MAX_CACHED) break;
+      this.cache.delete(key);
+    }
+    return info;
   }
 
   private async request<T>(path: string, params: Record<string, string>): Promise<T> {
@@ -169,5 +238,40 @@ export function toRecipe(r: SpoonacularInfo): DiscoverRecipe {
     sourceName: r.sourceName ?? null,
     sourceUrl: r.sourceUrl ?? null,
     diets: r.diets ?? [],
+  };
+}
+
+export function toPlanningRecipe(r: SpoonacularInfo): PlanningRecipe {
+  const nutrient = (name: string) =>
+    r.nutrition?.nutrients?.find((n) => n.name === name)?.amount ?? 0;
+  return {
+    id: r.id,
+    title: r.title,
+    servings: r.servings && r.servings > 0 ? r.servings : 1,
+    nutrition: {
+      calories: Math.round(nutrient('Calories')),
+      proteinG: Math.round(nutrient('Protein')),
+      carbsG: Math.round(nutrient('Carbohydrates')),
+      fatG: Math.round(nutrient('Fat')),
+    },
+    readyInMinutes: r.readyInMinutes ?? null,
+    ingredients: (r.extendedIngredients ?? []).flatMap((i) => {
+      const name = (i.nameClean || i.name || '').trim().toLowerCase();
+      if (!name) return [];
+      const m = i.measures?.metric;
+      return [
+        {
+          name,
+          original: i.original ?? name,
+          amount: i.amount ?? 0,
+          unit: i.unit ?? '',
+          metric:
+            m && typeof m.amount === 'number'
+              ? { amount: m.amount, unit: m.unitShort ?? '' }
+              : null,
+          aisle: i.aisle ?? null,
+        },
+      ];
+    }),
   };
 }

@@ -158,6 +158,20 @@ describe('POST /cart', () => {
     ]);
   });
 
+  it('adds products found by a live Kroger search for a Discover recipe', async () => {
+    const { app, customer } = setup();
+    const sessionId = await signIn(app);
+    const res = await request(app)
+      .post('/cart')
+      .set('Authorization', `Bearer ${sessionId}`)
+      .send({ items: [{ productId: 'kroger:0005200004508', quantity: 1 }] })
+      .expect(200);
+    expect(res.body).toMatchObject({ added: 1, skipped: [] });
+    expect([...customer.carts.values()][0]).toEqual([
+      { upc: '0005200004508', quantity: 1, modality: 'PICKUP' },
+    ]);
+  });
+
   it('uses our own ids for unmatched products in mock mode', async () => {
     const { app } = setup('mock');
     const sessionId = await signIn(app);

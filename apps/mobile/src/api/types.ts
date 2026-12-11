@@ -76,10 +76,19 @@ export interface Plan {
   pricesStale: boolean;
 }
 
+/** Ingredients of a Discover recipe that couldn't be matched to a product at the store. */
+export interface NotPriced {
+  recipeId: string;
+  name: string;
+  ingredients: string[];
+}
+
 export interface PlanResponse {
   selection: Selection;
   plan: Plan;
   warnings?: string[];
+  /** Discover recipes with ingredients the total leaves out. */
+  notPriced?: NotPriced[];
 }
 
 export interface SwapOption {

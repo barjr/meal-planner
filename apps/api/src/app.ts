@@ -20,6 +20,7 @@ import {
   SpoonacularError,
   type DiscoverSource,
 } from './discover/spoonacular';
+import { addDiscoverRecipes, KrogerProductFinder } from './discover/plannerRecipes';
 import { cartRouter, type CartDeps } from './cart/routes';
 import { KrogerApiError, type KrogerClient } from './kroger';
 import { loadStoreCatalog, type StoreCatalog } from './plans/plannerInput';
@@ -254,6 +255,33 @@ export function createApp(deps: AppDeps): express.Express {
     }),
   );
 
+  // Discover recipes added to a week: looked up again each time the week is priced.
+  const finder = new KrogerProductFinder(deps.kroger);
+  const withDiscover = (
+    catalog: StoreCatalog,
+    sel: z.infer<typeof selection>,
+    locationId: string,
+  ) =>
+    addDiscoverRecipes(catalog, [...sel.breakfast, ...sel.lunch, ...sel.dinner, ...sel.snack], {
+      discover: deps.discover,
+      finder,
+      locationId,
+    });
+
+  /** Planner errors name recipes by id; say a Discover recipe's title instead. */
+  const namingDiscover = <T>(catalog: StoreCatalog, fn: () => T): T => {
+    try {
+      return fn();
+    } catch (err) {
+      if (!(err instanceof PlannerError)) throw err;
+      const message = err.message.replace(/"(spoonacular:[a-z]+:\d+)"/g, (whole, id: string) => {
+        const name = catalog.recipes.find((r) => r.id === id)?.name;
+        return name ? `"${name}"` : whole;
+      });
+      throw new PlannerError(message);
+    }
+  };
+
   const plannerInput = (body: z.infer<typeof planBody>, catalog: StoreCatalog): PlannerInput => ({
     budgetCents: body.budgetCents,
     members: body.members,
@@ -319,9 +347,15 @@ export function createApp(deps: AppDeps): express.Express {
     '/plans/evaluate',
     route(async (req, res) => {
       const body = evaluateBody.parse(req.body);
-      const catalog = await loadStoreCatalog(deps, body.locationId);
-      const ev = evaluatePlan(plannerInput(body, catalog), body.selection);
-      res.json({ selection: body.selection, plan: present(ev, catalog) });
+      const { catalog, notPriced } = await withDiscover(
+        await loadStoreCatalog(deps, body.locationId),
+        body.selection,
+        body.locationId,
+      );
+      const ev = namingDiscover(catalog, () =>
+        evaluatePlan(plannerInput(body, catalog), body.selection),
+      );
+      res.json({ selection: body.selection, plan: present(ev, catalog), notPriced });
     }),
   );
 
@@ -329,10 +363,16 @@ export function createApp(deps: AppDeps): express.Express {
     '/plans/swap-options',
     route(async (req, res) => {
       const body = swapBody.parse(req.body);
-      const catalog = await loadStoreCatalog(deps, body.locationId);
+      const { catalog } = await withDiscover(
+        await loadStoreCatalog(deps, body.locationId),
+        body.selection,
+        body.locationId,
+      );
       res.json({
         slot: body.slot,
-        options: swapOptions(plannerInput(body, catalog), body.selection, body.slot),
+        options: namingDiscover(catalog, () =>
+          swapOptions(plannerInput(body, catalog), body.selection, body.slot),
+        ),
       });
     }),
   );
