@@ -1,5 +1,6 @@
 import { STORE_SECTIONS } from './types';
 import type { Cents, Product, ProductPrice, Recipe, StoreSection } from './types';
+import { pricePerUnit, type UnitPrice } from './unitPrice';
 
 /** Whole packages needed to cover `quantity`. You can't buy half an onion bag. */
 export function packagesNeeded(quantity: number, packageSize: number): number {
@@ -23,7 +24,10 @@ export interface ShoppingListLine {
   /** Total amount the plan uses, in the product's unit. */
   quantityUsed: number;
   packages: number;
+  /** Price of one package. */
   unitPriceCents: Cents | null;
+  /** Shelf-tag price per ounce, fluid ounce or item, for comparing sizes and brands. */
+  pricePerUnit: UnitPrice | null;
   lineTotalCents: Cents | null;
   /** Fraction of purchased amount left over, 0..1. Useful for waste metrics. */
   leftoverFraction: number;
@@ -82,6 +86,7 @@ export function buildShoppingList(
       quantityUsed: quantity,
       packages,
       unitPriceCents: price?.priceCents ?? null,
+      pricePerUnit: pricePerUnit(price?.priceCents, product.packageSize, product.unit),
       lineTotalCents: lineTotal,
       leftoverFraction:
         product.isStaple || bought === 0 ? 0 : Math.max(0, (bought - quantity) / bought),

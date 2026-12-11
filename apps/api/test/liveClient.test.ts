@@ -121,6 +121,45 @@ describe('LiveKrogerClient endpoints', () => {
     expect(url.searchParams.get('filter.limit')).toBe('5');
   });
 
+  it('searches products with shelf prices and unit prices at a store', async () => {
+    const { c, calls } = client((url) =>
+      url.pathname.endsWith('/token')
+        ? token
+        : {
+            body: {
+              data: [
+                {
+                  productId: '0001111060903',
+                  description: 'Kroger Dry Lentils',
+                  brand: 'Kroger',
+                  items: [{ size: '16 oz', price: { regular: 1.49, promo: 0 } }],
+                },
+                {
+                  productId: '0003940001806',
+                  description: 'Name Brand Lentils',
+                  brand: 'Other',
+                  items: [{ size: '1 bunch', price: { regular: 2.29, promo: 1.99 } }],
+                },
+              ],
+            },
+          },
+    );
+    const items = await c.searchProducts('lentils', '01400943', 10);
+    expect(items[0]).toEqual({
+      krogerProductId: '0001111060903',
+      description: 'Kroger Dry Lentils',
+      brand: 'Kroger',
+      size: '16 oz',
+      priceCents: 149,
+      pricePerUnit: { cents: 9.3, per: 'oz' },
+    });
+    // Promo price wins; a size we can't read has no unit price.
+    expect(items[1]).toMatchObject({ priceCents: 199, pricePerUnit: null });
+    const url = new URL(calls[1]!.url);
+    expect(url.searchParams.get('filter.locationId')).toBe('01400943');
+    expect(url.searchParams.get('filter.limit')).toBe('10');
+  });
+
   it(`batches product lookups ${PRODUCT_BATCH_SIZE} at a time and marks missing products`, async () => {
     const ids = Array.from({ length: PRODUCT_BATCH_SIZE + 3 }, (_, i) => `p${i}`);
     const { c, calls } = client((url) => {

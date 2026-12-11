@@ -1,4 +1,4 @@
-import type { StockStatus } from '@meal-planner/core';
+import { parsePackageSize, pricePerUnit, type StockStatus } from '@meal-planner/core';
 import {
   KrogerApiError,
   type KrogerCatalogItem,
@@ -97,12 +97,21 @@ export class LiveKrogerClient implements KrogerClient {
     const params: Record<string, string> = { 'filter.term': term, 'filter.limit': String(limit) };
     if (locationId) params['filter.locationId'] = locationId;
     const body = await this.get<{ data: KrogerProduct[] }>('/products', params);
-    return body.data.map((p) => ({
-      krogerProductId: p.productId,
-      description: p.description ?? '',
-      brand: p.brand ?? '',
-      size: p.items?.[0]?.size ?? '',
-    }));
+    return body.data.map((p) => {
+      const item = p.items?.[0];
+      const size = item?.size ?? '';
+      const dollars = item?.price?.promo || item?.price?.regular;
+      const priceCents = dollars ? Math.round(dollars * 100) : null;
+      const parsed = parsePackageSize(size);
+      return {
+        krogerProductId: p.productId,
+        description: p.description ?? '',
+        brand: p.brand ?? '',
+        size,
+        priceCents,
+        pricePerUnit: parsed ? pricePerUnit(priceCents, parsed.quantity, parsed.unit) : null,
+      };
+    });
   }
 
   private async get<T>(path: string, params: Record<string, string>, retried = false): Promise<T> {
