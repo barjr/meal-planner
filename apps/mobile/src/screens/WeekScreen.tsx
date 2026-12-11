@@ -1,12 +1,22 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { formatCents, MEAL_TYPES, type MealType } from '@meal-planner/core';
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useRef, useState, type ComponentProps } from 'react';
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  type ScrollViewInstance,
+} from 'react-native';
 import type { Meal } from '../api/types';
 import { TotalsBar } from '../components/TotalsBar';
-import { Banner, Button, Card } from '../components/ui';
+import { Badge, Banner, Button, Card, EmptyState } from '../components/ui';
 import { isProfileComplete, useApp } from '../state/AppState';
-import { colors, DAY_NAMES, space, text } from '../theme';
+import { colors, DAY_NAMES, fonts, radius, space, text } from '../theme';
+
+type IconName = ComponentProps<typeof Ionicons>['name'];
 
 const MEAL_LABELS: Record<MealType, string> = {
   breakfast: 'Breakfast',
@@ -20,23 +30,36 @@ export function servingLabel(meal: Pick<Meal, 'caloriesPerServing' | 'servingSiz
   return meal.servingSize ? `${cal} · ${meal.servingSize}` : cal;
 }
 
+const MEAL_ICONS: Record<MealType, { name: IconName; color: string; background: string }> = {
+  breakfast: { name: 'sunny-outline', color: colors.warning, background: colors.warningSurface },
+  lunch: { name: 'leaf-outline', color: colors.primary, background: colors.primarySoft },
+  dinner: { name: 'restaurant-outline', color: colors.info, background: colors.infoSurface },
+};
+
 function MealRow({ meal, onPress }: { meal: Meal; onPress(): void }) {
+  const icon = MEAL_ICONS[meal.meal];
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${DAY_NAMES[meal.day]} ${meal.meal}: ${meal.name}${meal.isLeftover ? ', leftovers' : ''}. Tap to swap.`}
       onPress={onPress}
-      style={({ pressed }) => [styles.meal, pressed && { backgroundColor: colors.background }]}
+      style={({ pressed }) => [styles.meal, pressed && styles.mealPressed]}
     >
-      <Text style={[text.muted, styles.mealLabel]}>{MEAL_LABELS[meal.meal]}</Text>
-      <View style={{ flex: 1 }}>
-        <Text style={text.body}>{meal.name}</Text>
+      <View style={[styles.mealIcon, { backgroundColor: icon.background }]}>
+        <Ionicons name={icon.name} size={20} color={icon.color} />
+      </View>
+      <View style={styles.mealText}>
+        <View style={styles.mealLabelRow}>
+          <Text style={text.overline}>{MEAL_LABELS[meal.meal]}</Text>
+          {meal.isLeftover && <Badge label="Leftovers" />}
+        </View>
+        <Text style={styles.mealName}>{meal.name}</Text>
         <Text style={text.muted}>
           {meal.isLeftover ? 'Leftovers from last night · ' : ''}
           {servingLabel(meal)}
         </Text>
       </View>
-      <Text style={styles.chevron}>›</Text>
+      <Ionicons name="chevron-forward" size={18} color={colors.subtle} />
     </Pressable>
   );
 }
@@ -46,6 +69,9 @@ export function WeekScreen() {
   const { state, api, setPlan, planRequest } = useApp();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [activeDay, setActiveDay] = useState(0);
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const dayOffsets = useRef<number[]>([]);
   const current = state.plan;
 
   async function generate() {
@@ -60,46 +86,62 @@ export function WeekScreen() {
     }
   }
 
+  function jumpTo(day: number) {
+    setActiveDay(day);
+    const y = dayOffsets.current[day];
+    // Leave room for the pinned totals card above the day.
+    if (y !== undefined) scrollRef.current?.scrollTo({ y: Math.max(0, y - 150), animated: true });
+  }
+
   if (!isProfileComplete(state.profile)) {
     return (
-      <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.empty}>
-        <Text style={text.title}>Welcome</Text>
-        <Text style={[text.body, { textAlign: 'center' }]}>
-          Tell us your budget, who's eating and your Kroger store, and we'll plan your week.
-        </Text>
-        <Button label="Set up household" onPress={() => router.navigate('/setup')} />
+      <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={{ flexGrow: 1 }}
+      >
+        <EmptyState
+          title="Welcome"
+          body="Tell us your budget, who's eating and your Kroger store, and we'll plan your week."
+        >
+          <Button label="Set up household" onPress={() => router.navigate('/setup')} />
+        </EmptyState>
       </ScrollView>
     );
   }
 
   if (!current) {
     return (
-      <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.empty}>
-        <Text style={text.title}>Plan your week</Text>
-        <Text style={[text.body, { textAlign: 'center' }]}>
-          We'll pick 21 meals that fit your {formatCents(state.profile.budgetCents)} budget at{' '}
-          {state.profile.store?.name ?? 'your store'}.
-        </Text>
-        {error && <Banner tone="danger">{error}</Banner>}
-        <Button label="Plan my week" onPress={generate} busy={busy} />
+      <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={{ flexGrow: 1 }}
+      >
+        <EmptyState
+          title="Plan your week"
+          body={`We'll pick 21 meals that fit your ${formatCents(state.profile.budgetCents)} budget at ${state.profile.store?.name ?? 'your store'}.`}
+        >
+          {error && <Banner tone="danger">{error}</Banner>}
+          <Button label="Plan my week" onPress={generate} busy={busy} />
+        </EmptyState>
       </ScrollView>
     );
   }
 
   const { plan, warnings = [] } = current;
   return (
-    // The totals bar is the first child of the scroll view and sticks to the top, and
+    // The totals card is the first child of the scroll view and sticks to the top, and
     // automatic content insets keep everything below the navigation header.
     <ScrollView
+      ref={scrollRef}
       testID="week-scroll"
       contentInsetAdjustmentBehavior="automatic"
       stickyHeaderIndices={[0]}
-      contentContainerStyle={{ paddingBottom: space.xl * 2 }}
+      contentContainerStyle={{ paddingBottom: space.xxl * 2 }}
     >
       <TotalsBar
         budgetLeftCents={plan.budgetLeftCents}
         caloriesPlanned={plan.caloriesPlanned}
         calorieTarget={plan.calorieTarget}
+        budgetCents={plan.budgetCents}
       />
       <View style={styles.page}>
         {!plan.withinBudget && (
@@ -114,7 +156,8 @@ export function WeekScreen() {
         {error && <Banner tone="danger">{error}</Banner>}
 
         <Card>
-          <Text style={text.heading}>
+          <Text style={text.overline}>Spent this week</Text>
+          <Text style={text.figure}>
             {formatCents(plan.costCents)} of {formatCents(plan.budgetCents)}
           </Text>
           {plan.members.map((m) => (
@@ -125,16 +168,44 @@ export function WeekScreen() {
           ))}
         </Card>
 
+        <View style={styles.days} accessibilityRole="tablist">
+          {DAY_NAMES.map((day, d) => {
+            const on = d === activeDay;
+            return (
+              <Pressable
+                key={day}
+                accessibilityRole="tab"
+                accessibilityLabel={`Jump to ${day}`}
+                accessibilityState={{ selected: on }}
+                onPress={() => jumpTo(d)}
+                style={[styles.day, on && styles.dayActive]}
+              >
+                <Text style={[styles.dayText, on && styles.dayTextActive]}>{day}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
         {DAY_NAMES.map((day, d) => (
-          <Card key={day} style={{ paddingVertical: space.sm }}>
-            <Text style={text.heading}>{day}</Text>
-            {MEAL_TYPES.map((meal) => {
-              const m = plan.meals.find((x) => x.day === d && x.meal === meal);
-              return m ? (
-                <MealRow key={meal} meal={m} onPress={() => router.push(`/swap/${d}/${meal}`)} />
-              ) : null;
-            })}
-          </Card>
+          <View
+            key={day}
+            style={styles.daySection}
+            onLayout={(e) => {
+              dayOffsets.current[d] = e.nativeEvent.layout.y;
+            }}
+          >
+            <Text style={styles.dayHeading}>{day}</Text>
+            <View style={styles.dayCard}>
+              {MEAL_TYPES.map((meal, i) => {
+                const m = plan.meals.find((x) => x.day === d && x.meal === meal);
+                return m ? (
+                  <View key={meal} style={i > 0 && styles.divider}>
+                    <MealRow meal={m} onPress={() => router.push(`/swap/${d}/${meal}`)} />
+                  </View>
+                ) : null;
+              })}
+            </View>
+          </View>
         ))}
 
         <Button label="Plan a new week" variant="secondary" onPress={generate} busy={busy} />
@@ -144,9 +215,46 @@ export function WeekScreen() {
 }
 
 const styles = StyleSheet.create({
-  page: { padding: space.lg, gap: space.md },
-  empty: { flexGrow: 1, justifyContent: 'center', padding: space.xl, gap: space.lg },
-  meal: { flexDirection: 'row', alignItems: 'center', paddingVertical: space.sm, gap: space.md },
-  mealLabel: { width: 72 },
-  chevron: { fontSize: 22, color: colors.muted },
+  page: { paddingHorizontal: space.lg, paddingTop: space.sm, gap: space.lg },
+  days: { flexDirection: 'row', gap: 6 },
+  day: {
+    flex: 1,
+    minHeight: 44,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dayActive: { backgroundColor: colors.text, borderColor: colors.text },
+  dayText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.text },
+  dayTextActive: { color: colors.surface },
+  daySection: { gap: space.sm },
+  dayHeading: {
+    fontFamily: fonts.displayBold,
+    fontSize: 18,
+    color: colors.text,
+    paddingHorizontal: 4,
+  },
+  dayCard: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    overflow: 'hidden',
+  },
+  divider: { borderTopWidth: 1, borderColor: colors.surfaceMuted },
+  meal: { flexDirection: 'row', alignItems: 'center', padding: space.md + 2, gap: space.md + 2 },
+  mealPressed: { backgroundColor: colors.background },
+  mealIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  mealText: { flex: 1, gap: 3 },
+  mealLabelRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  mealName: { fontFamily: fonts.semibold, fontSize: 15, color: colors.text },
 });
