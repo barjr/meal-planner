@@ -10,9 +10,13 @@
     "lint": "eslint . && prettier --check .",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
+    "measure:tests": "pnpm -r exec jest --runInBand --coverage --coverageReporters=json-summary --json --outputFile=coverage/results.json && node scripts/test-summary.mjs && prettier --write --log-level warn docs/measurements",
     "format": "prettier --write .",
     "db:migrate": "pnpm --filter @meal-planner/api db:migrate",
     "db:seed": "pnpm --filter @meal-planner/api db:seed",
+    "measure:planner": "pnpm --filter @meal-planner/api benchmark && prettier --write --log-level warn docs/planner-results.md",
+    "measure:savings": "pnpm --filter @meal-planner/api measure:savings && prettier --write --log-level warn docs/measurements",
+    "measure:api": "pnpm --filter @meal-planner/api measure:api && prettier --write --log-level warn docs/measurements",
     "dev:api": "pnpm --filter @meal-planner/api dev",
     "dev:mobile": "pnpm --filter @meal-planner/mobile start"
   },

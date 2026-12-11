@@ -23,7 +23,7 @@ are 90% of daily needs. Each plan is compared with the greedy starting plan alon
 | Different lunches per week (leftovers count as their dinner) | 5.5         | 6.3                   |
 | Leftover lunches per week                                    | 4.2         | 4.2                   |
 | Average score (lower is better)                              | 3929.6      | 1361.1                |
-| Planning time, median / 95th percentile                      | 1 / 2 ms    | 192 / 654 ms          |
+| Planning time, median / 95th percentile                      | 1 / 2 ms    | 145 / 528 ms          |
 
 ## Tight ($35–50 per person) (103)
 
@@ -39,7 +39,7 @@ are 90% of daily needs. Each plan is compared with the greedy starting plan alon
 | Different lunches per week (leftovers count as their dinner) | 5.5         | 5.7                   |
 | Leftover lunches per week                                    | 4.2         | 4.0                   |
 | Average score (lower is better)                              | 9971.8      | 3797.7                |
-| Planning time, median / 95th percentile                      | 1 / 2 ms    | 319 / 779 ms          |
+| Planning time, median / 95th percentile                      | 1 / 2 ms    | 253 / 572 ms          |
 
 ## Moderate ($51–67) (91)
 
@@ -55,7 +55,7 @@ are 90% of daily needs. Each plan is compared with the greedy starting plan alon
 | Different lunches per week (leftovers count as their dinner) | 5.5         | 6.7                   |
 | Leftover lunches per week                                    | 4.1         | 4.2                   |
 | Average score (lower is better)                              | 1340.2      | 136.8                 |
-| Planning time, median / 95th percentile                      | 1 / 2 ms    | 165 / 454 ms          |
+| Planning time, median / 95th percentile                      | 1 / 1 ms    | 129 / 326 ms          |
 
 ## Comfortable ($68–85) (106)
 
@@ -71,7 +71,7 @@ are 90% of daily needs. Each plan is compared with the greedy starting plan alon
 | Different lunches per week (leftovers count as their dinner) | 5.6         | 6.6                   |
 | Leftover lunches per week                                    | 4.3         | 4.2                   |
 | Average score (lower is better)                              | 281.3       | 44.4                  |
-| Planning time, median / 95th percentile                      | 1 / 2 ms    | 140 / 337 ms          |
+| Planning time, median / 95th percentile                      | 1 / 1 ms    | 104 / 276 ms          |
 
 ## How to read this
 

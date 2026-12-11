@@ -9,68 +9,15 @@
  */
 import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import {
-  createRandom,
-  planWeek,
-  type DietTag,
-  type HouseholdMember,
-  type PlanResult,
-} from '@meal-planner/core';
+import { planWeek, type PlanResult } from '@meal-planner/core';
 import { seedProducts, seedRecipes } from '../src/seed-data';
+import { createScenarioGenerator, mean, OWNED_STAPLES, pct, type Scenario } from './lib/scenarios';
 
 const COUNT = Number(process.argv[2] ?? 300);
-const SEED = 2026;
-/** Assumed already in every kitchen; other staples are bought. */
-const OWNED_STAPLES = ['salt', 'black-pepper', 'olive-oil'];
 
 const products = new Map(seedProducts.map((p) => [p.id, p]));
 const prices = new Map(seedProducts.map((p) => [p.id, p.mockPriceCents]));
-const random = createRandom(SEED);
-
-const pick = <T>(weighted: Array<[T, number]>): T => {
-  let r = random() * weighted.reduce((s, [, w]) => s + w, 0);
-  for (const [v, w] of weighted) if ((r -= w) <= 0) return v;
-  return weighted[weighted.length - 1]![0];
-};
-const between = (lo: number, hi: number, step: number) =>
-  lo + step * Math.floor(random() * ((hi - lo) / step + 1));
-
-interface Scenario {
-  members: HouseholdMember[];
-  budgetCents: number;
-  /** Budget per 2,000-calorie person, in dollars, before rounding. */
-  perPerson: number;
-}
-
-function scenario(): Scenario {
-  const size = pick([
-    [1, 25],
-    [2, 30],
-    [3, 20],
-    [4, 17],
-    [5, 8],
-  ]);
-  const members: HouseholdMember[] = Array.from({ length: size }, (_, i) => {
-    const child = i >= 2 && random() < 0.6;
-    const restriction = pick<DietTag | null>([
-      [null, 70],
-      ['vegetarian', 10],
-      ['vegan', 4],
-      ['gluten-free', 5],
-      ['dairy-free', 4],
-      ['nut-free', 4],
-      ['pork-free', 3],
-    ]);
-    return {
-      name: `p${i + 1}`,
-      dailyCalories: child ? between(1200, 1800, 100) : between(1800, 2600, 100),
-      restrictions: restriction ? [restriction] : [],
-    };
-  });
-  const equivalents = members.reduce((s, m) => s + m.dailyCalories, 0) / 2000;
-  const perPerson = between(35, 85, 1);
-  return { members, perPerson, budgetCents: Math.round(perPerson * equivalents * 100) };
-}
+const scenario = createScenarioGenerator();
 
 interface Row {
   s: Scenario;
@@ -78,8 +25,6 @@ interface Row {
   full: PlanResult;
 }
 
-const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : NaN);
-const pct = (x: number, digits = 1) => `${(x * 100).toFixed(digits)}%`;
 const quantile = (xs: number[], q: number) =>
   [...xs].sort((a, b) => a - b)[Math.floor(q * (xs.length - 1))]!;
 
