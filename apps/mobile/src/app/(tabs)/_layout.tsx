@@ -1,72 +1,60 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Tabs } from 'expo-router';
+import { NativeTabs, type SFSymbolIcon } from 'expo-router/native-tabs';
 import type { ComponentProps } from 'react';
-import { StyleSheet, View, type ColorValue } from 'react-native';
-import { colors, fonts, radius } from '../../theme';
-import { headerOptions } from '../../theme/navigation';
+import { Platform } from 'react-native';
+import { colors } from '../../theme';
 
-type IconName = ComponentProps<typeof Ionicons>['name'];
+const { Trigger } = NativeTabs;
 
-const PILL_WIDTH = 56;
-const PILL_HEIGHT = 28;
-
-/** Outline icon, filled with a soft pill behind it when its tab is active. */
-const icon =
-  (name: IconName, activeName: IconName) =>
-  ({ color, focused }: { color: ColorValue; focused: boolean }) => (
-    <View style={[styles.pill, focused && styles.pillActive]}>
-      <Ionicons name={focused ? activeName : name} color={color as string} size={22} />
-    </View>
-  );
+type SFSymbol = Exclude<SFSymbolIcon['sf'], object | undefined>;
+type IoniconName = ComponentProps<typeof Ionicons>['name'];
 
 /**
- * The app's main sections, always one tap away. Swapping a meal and viewing a recipe
- * open on top of these and return with Back. New tabs pick up this styling from
- * screenOptions; give each one an icon pair.
+ * SF Symbols on iOS; Ionicons drawn to images on Android. Drawing icons to images isn't
+ * available on web, so web shows its tab bar with labels only.
+ */
+function tabIcon(sf: SFSymbol, sfSelected: SFSymbol, icon: IoniconName, iconSelected: IoniconName) {
+  if (Platform.OS === 'web') return { sf: { default: sf, selected: sfSelected } };
+  return {
+    sf: { default: sf, selected: sfSelected },
+    src: {
+      default: <Trigger.VectorIcon family={Ionicons} name={icon} />,
+      selected: <Trigger.VectorIcon family={Ionicons} name={iconSelected} />,
+    },
+  };
+}
+
+/**
+ * The app's main sections, always one tap away, in the platform's own tab bar: Liquid
+ * Glass on iOS 26, a translucent bar on earlier iOS, and Material navigation on
+ * Android. Swapping a meal and viewing a recipe open on top of these and return with
+ * Back. Each tab is a folder with its own Stack for its header.
+ *
+ * To add a tab, add a folder here and a Trigger with an SF Symbol for iOS and an
+ * Ionicons pair for Android and web.
  */
 export default function TabsLayout() {
   return (
-    <Tabs
-      screenOptions={{
-        ...headerOptions,
-        headerTitleStyle: { fontFamily: fonts.display, fontSize: 22, color: colors.text },
-        headerTitleAlign: 'left',
-        tabBarActiveTintColor: colors.primary,
-        tabBarInactiveTintColor: colors.muted,
-        // The icon box is only ~24-31 pt wide by default. On iOS and Android the pill's
-        // padding would squeeze the icon to zero width there, so make room for it.
-        tabBarIconStyle: { width: PILL_WIDTH, height: PILL_HEIGHT },
-        tabBarLabelStyle: { fontFamily: fonts.semibold, fontSize: 11, lineHeight: 14 },
-        tabBarStyle: {
-          backgroundColor: colors.surface,
-          borderTopColor: colors.border,
-        },
-        sceneStyle: { backgroundColor: colors.background },
-      }}
+    <NativeTabs
+      tintColor={colors.primary}
+      iconColor={{ default: colors.muted, selected: colors.primary }}
+      labelStyle={{ default: { color: colors.muted }, selected: { color: colors.primary } }}
+      // Material indicator pill behind the selected icon on Android.
+      indicatorColor={colors.primarySoft}
+      minimizeBehavior="onScrollDown"
     >
-      <Tabs.Screen
-        name="week"
-        options={{ title: 'This week', tabBarIcon: icon('calendar-outline', 'calendar') }}
-      />
-      <Tabs.Screen
-        name="shopping"
-        options={{ title: 'Shopping list', tabBarIcon: icon('cart-outline', 'cart') }}
-      />
-      <Tabs.Screen
-        name="setup"
-        options={{ title: 'Household', tabBarIcon: icon('people-outline', 'people') }}
-      />
-    </Tabs>
+      <Trigger name="week">
+        <Trigger.Icon {...tabIcon('calendar', 'calendar', 'calendar-outline', 'calendar')} />
+        <Trigger.Label>This week</Trigger.Label>
+      </Trigger>
+      <Trigger name="shopping">
+        <Trigger.Icon {...tabIcon('cart', 'cart.fill', 'cart-outline', 'cart')} />
+        <Trigger.Label>Shopping list</Trigger.Label>
+      </Trigger>
+      <Trigger name="setup">
+        <Trigger.Icon {...tabIcon('person.2', 'person.2.fill', 'people-outline', 'people')} />
+        <Trigger.Label>Household</Trigger.Label>
+      </Trigger>
+    </NativeTabs>
   );
 }
-
-const styles = StyleSheet.create({
-  pill: {
-    width: PILL_WIDTH,
-    height: PILL_HEIGHT,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: radius.pill,
-  },
-  pillActive: { backgroundColor: colors.primarySoft },
-});
