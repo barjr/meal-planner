@@ -12,6 +12,11 @@ const schema = z
     KROGER_CLIENT_SECRET: z.string().optional(),
     KROGER_BASE_URL: z.string().url().default('https://api.kroger.com/v1'),
     PRICE_TTL_HOURS: z.coerce.number().positive().default(24),
+    /**
+     * Where Kroger sends shoppers after they sign in: this server's /kroger/callback,
+     * exactly as registered in the Kroger developer portal.
+     */
+    KROGER_REDIRECT_URI: z.string().url().optional(),
   })
   .refine((c) => c.KROGER_MODE === 'mock' || (c.KROGER_CLIENT_ID && c.KROGER_CLIENT_SECRET), {
     message: 'KROGER_CLIENT_ID and KROGER_CLIENT_SECRET are required when KROGER_MODE=live',

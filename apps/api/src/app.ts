@@ -15,6 +15,7 @@ import {
 } from '@meal-planner/core';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { z, ZodError } from 'zod';
+import { cartRouter, type CartDeps } from './cart/routes';
 import { KrogerApiError, type KrogerClient } from './kroger';
 import { loadStoreCatalog, type StoreCatalog } from './plans/plannerInput';
 import type { PriceService } from './prices/priceService';
@@ -26,6 +27,8 @@ export interface AppDeps {
   prices: PriceService;
   products: { byIds(ids: readonly string[]): Promise<Product[]> };
   krogerMode: 'mock' | 'live';
+  /** Kroger sign-in and add-to-cart; optional. */
+  cart?: Pick<CartDeps, 'customer' | 'sessions' | 'redirectUri'>;
 }
 
 const csv = <T extends z.ZodTypeAny>(item: T) =>
@@ -108,8 +111,8 @@ export function createApp(deps: AppDeps): express.Express {
   // The API serves no secrets or cookies, so any origin may read it.
   app.use((req, res, next) => {
     res.setHeader('Access-Control-Allow-Origin', '*');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
-    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
     if (req.method === 'OPTIONS') return void res.sendStatus(204);
     next();
   });
@@ -320,6 +323,10 @@ export function createApp(deps: AppDeps): express.Express {
       });
     }),
   );
+
+  if (deps.cart) {
+    app.use(cartRouter({ ...deps.cart, products: deps.products, krogerMode: deps.krogerMode }));
+  }
 
   app.use((_req, res) => {
     res.status(404).json({ error: 'Not found' });
