@@ -53,6 +53,11 @@ export default function RootLayout() {
           <Stack.Screen name="swap/[day]/[meal]" options={{ title: 'Swap a meal' }} />
           <Stack.Screen name="recipe/[id]" options={{ title: 'Recipe' }} />
           <Stack.Screen name="kroger-connected" options={{ headerShown: false }} />
+          {/* Setup has its own Back and Skip, so no header and no swipe away mid-step. */}
+          <Stack.Screen
+            name="onboarding"
+            options={{ headerShown: false, gestureEnabled: false, animation: 'fade' }}
+          />
         </Stack>
       </AppStateProvider>
     </SafeAreaProvider>

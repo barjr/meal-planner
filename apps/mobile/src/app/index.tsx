@@ -11,5 +11,7 @@ export default function Index() {
       </View>
     );
   }
+  // First launch (or setup left unfinished) opens setup; it resumes on the saved step.
+  if (!state.onboarded) return <Redirect href="/onboarding" />;
   return <Redirect href={isProfileComplete(state.profile) ? '/week' : '/setup'} />;
 }
