@@ -18,7 +18,7 @@ navigation stack never grows as you plan new weeks or edit the household.
 | `/setup` (tab)       | Weekly budget, household members (daily calories and diets), ZIP code and Kroger store, staples already in the pantry                                                                                                                                           |
 | `/swap/[day]/[meal]` | Every recipe that fits the slot. Tap once to preview the new budget left and calories, tap again to swap. Over-budget recipes are flagged, not hidden                                                                                                           |
 | `/recipe/[id]`       | Your serving ("1 1/2 cups · 300 cal"), nutrition per serving, ingredients, steps and creator credit                                                                                                                                                             |
-| `/discover/[id]`     | A Spoonacular recipe, fetched live: serving calories, ingredients, steps, a link to the original site and a Save button                                                                                                                                         |
+| `/discover/[id]`     | A Spoonacular recipe, fetched live: serving calories, ingredients, steps, a link to the original site, a Save button and **Add to my week** (pick a day and meal)                                                                                               |
 
 The household profile and current plan are saved on the phone (AsyncStorage). There
 are no accounts in v1.

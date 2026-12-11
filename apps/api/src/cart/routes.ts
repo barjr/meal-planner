@@ -186,6 +186,11 @@ export function cartRouter(deps: CartDeps): express.Router {
       const items: CartItem[] = [];
       const skipped: Array<{ productId: string; name: string | null; reason: string }> = [];
       for (const [productId, quantity] of wanted) {
+        // Products found by a live Kroger search for a Discover recipe carry their UPC.
+        if (productId.startsWith('kroger:')) {
+          items.push({ upc: productId.slice('kroger:'.length), quantity });
+          continue;
+        }
         const p = products.get(productId);
         const upc = p?.krogerProductId ?? (deps.krogerMode === 'mock' && p ? p.id : null);
         if (!p) skipped.push({ productId, name: null, reason: 'unknown product' });

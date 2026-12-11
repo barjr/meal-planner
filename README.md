@@ -50,8 +50,9 @@ flowchart LR
   interface, so everything runs and is testable before credentials exist.
 - **`RecipeSource`** is the pluggable recipe interface for the planner. Our curated
   database implements it. Spoonacular recipes come through a separate
-  **`DiscoverSource`** for browsing, because Spoonacular's terms don't allow storing
-  the ingredients and nutrition the planner needs.
+  **`DiscoverSource`**, because Spoonacular's terms don't allow storing the ingredients
+  and nutrition the planner needs. A Discover recipe added to a week is kept as its id
+  only and priced live each time (see below).
 
 ```
 apps/
@@ -211,6 +212,15 @@ recipe's id, title and image URL, so recipes are fetched live every time, saved
 recipes keep just those three fields, each recipe credits and links its original
 site, and the app links back to Spoonacular as the free plan requires.
 
+**Adding a Discover recipe to the week.** The plan stores only
+`spoonacular:<meal>:<id>`. Whenever that week is priced, the server looks the recipe up
+again (kept in memory for at most an hour, Spoonacular's limit) and matches each
+ingredient to a product at the shopper's store: one of our own priced products first,
+then the cheapest match by unit price from a live Kroger search. Ingredients that match
+nothing are left out of the total and listed on the week screen. On the phone, a week
+with Discover recipes is saved as recipe ids only and priced again when the app opens.
+Each Discover recipe costs about one Spoonacular point per hour of use.
+
 ### Turning on "Add to Kroger cart"
 
 The shopping list's **Add to Kroger cart** button signs the shopper in with Kroger
@@ -242,7 +252,7 @@ through a one-time code so it never appears in a browser URL.
 | `GET /prices?locationId=&productIds=a,b`         | Prices at a store with status `ok`, `substituted`, `unavailable` or `unmapped`, plus `fetchedAt` and `stale`                                                                                                       |
 | `GET /recipes/:id/cost?locationId=&servings=`    | Cost to cook a recipe: whole packages, staples once, substitutes applied, unavailable items flagged, and `pricesAsOf`                                                                                              |
 | `POST /plans`                                    | Plan a week. Body: `locationId`, `budgetCents`, `members` (`name`, `dailyCalories`, `restrictions`), optional `ownedStaples` and `seed`. Returns meals, calories per person and a shopping list grouped by section |
-| `POST /plans/evaluate`                           | Re-score a user-edited plan (`selection`)                                                                                                                                                                          |
+| `POST /plans/evaluate`                           | Re-score a user-edited plan (`selection`), which may include Discover recipes; `notPriced` lists their ingredients missing at the store                                                                            |
 | `POST /plans/swap-options`                       | Every recipe for one slot with the resulting cost, budget left and calories; over-budget options are flagged, not hidden                                                                                           |
 | `GET /discover?query=&diets=&offset=`            | Search Spoonacular recipes (10 per page), filtered by diet tags. 503 when no key is set                                                                                                                            |
 | `GET /discover/:id`                              | One Spoonacular recipe, fetched live: servings, calories per serving, ingredients, steps, source name and link                                                                                                     |
@@ -260,7 +270,7 @@ pnpm typecheck   # strict TypeScript across the workspace
 TEST_DATABASE_URL=postgres://planner:planner@localhost:5432/meal_planner_test pnpm test
 ```
 
-406 tests today: the planner, cost model and diet rules in `core`, the price cache and substitution
+441 tests today: the planner, cost model and diet rules in `core`, the price cache and substitution
 logic, the live Kroger client against a scripted fake (auth, token refresh, batching,
 response parsing), seed data validation (every ingredient mapped, calories consistent
 with macros, diet coverage), HTTP integration tests against real Postgres, and mobile

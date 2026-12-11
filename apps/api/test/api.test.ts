@@ -280,6 +280,103 @@ describeDb('API (integration)', () => {
       expect(ev.body.plan.budgetLeftCents).toBe(alternative.budgetLeftCents);
     });
 
+    it('prices a Discover recipe added to the week', async () => {
+      const discover = {
+        search: jest.fn(),
+        get: jest.fn(),
+        getForPlanning: jest.fn(async () => ({
+          id: 715538,
+          title: 'Bruschetta pasta',
+          servings: 4,
+          nutrition: { calories: 650, proteinG: 20, carbsG: 90, fatG: 18 },
+          readyInMinutes: 35,
+          ingredients: [
+            {
+              name: 'penne',
+              original: '1 lb penne',
+              amount: 1,
+              unit: 'lb',
+              metric: { amount: 453.6, unit: 'g' },
+              aisle: 'Pasta and Rice',
+            },
+            {
+              name: 'roma tomatoes',
+              original: '4 roma tomatoes',
+              amount: 280,
+              unit: 'g',
+              metric: null,
+              aisle: 'Produce',
+            },
+            {
+              name: 'truffle',
+              original: '1 black truffle',
+              amount: 1,
+              unit: '',
+              metric: null,
+              aisle: null,
+            },
+          ],
+        })),
+      };
+      const withDiscover = createApp({
+        kroger,
+        recipes: new DbRecipeSource(pool),
+        prices: new PriceService({
+          kroger,
+          cache: new PgPriceCache(pool),
+          products: new ProductRepo(pool),
+          ttlHours: 24,
+          quoteKey: (p) => p.krogerProductId ?? p.id,
+        }),
+        products: new ProductRepo(pool),
+        krogerMode: 'mock',
+        discover,
+      });
+      const { body } = await request(withDiscover).post('/plans').send(household).expect(200);
+      const edited = { ...body.selection, dinner: [...body.selection.dinner] };
+      edited.dinner[2] = 'spoonacular:dinner:715538';
+      const ev = await request(withDiscover)
+        .post('/plans/evaluate')
+        .send({ ...household, selection: edited })
+        .expect(200);
+      const dinner = ev.body.plan.meals.find(
+        (m: { day: number; meal: string }) => m.day === 2 && m.meal === 'dinner',
+      );
+      expect(dinner).toMatchObject({
+        recipeId: 'spoonacular:dinner:715538',
+        name: 'Bruschetta pasta',
+        caloriesPerServing: 650,
+      });
+      const usedBy = ev.body.plan.shoppingList.sections
+        .flatMap((s: { lines: Array<{ productId: string; usedBy: string[] }> }) => s.lines)
+        .filter((l: { usedBy: string[] }) => l.usedBy.includes('spoonacular:dinner:715538'))
+        .map((l: { productId: string }) => l.productId);
+      expect(usedBy).toEqual(expect.arrayContaining(['penne', 'tomato-roma']));
+      expect(ev.body.notPriced).toEqual([
+        {
+          recipeId: 'spoonacular:dinner:715538',
+          name: 'Bruschetta pasta',
+          ingredients: ['truffle'],
+        },
+      ]);
+
+      // It's offered when swapping that slot, and the planner's errors use its title.
+      const options = await request(withDiscover)
+        .post('/plans/swap-options')
+        .send({ ...household, selection: edited, slot: { day: 2, meal: 'dinner' } })
+        .expect(200);
+      expect(options.body.options.find((o: { isCurrent: boolean }) => o.isCurrent).name).toBe(
+        'Bruschetta pasta',
+      );
+      const asLunch = { ...edited, lunch: [...edited.lunch] };
+      asLunch.lunch[3] = 'spoonacular:dinner:715538';
+      const wrong = await request(withDiscover)
+        .post('/plans/evaluate')
+        .send({ ...household, selection: asLunch })
+        .expect(422);
+      expect(wrong.body.error).toContain('"Bruschetta pasta"');
+    });
+
     it('flags over-budget swaps rather than hiding them', async () => {
       const { body } = await request(app).post('/plans').send(household).expect(200);
       const tight = { ...household, budgetCents: body.plan.costCents };

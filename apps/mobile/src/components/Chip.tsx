@@ -5,14 +5,17 @@ export function Chip({
   label,
   selected,
   onPress,
+  role = 'checkbox',
 }: {
   label: string;
   selected: boolean;
   onPress(): void;
+  /** "radio" when only one chip in the row can be chosen. */
+  role?: 'checkbox' | 'radio';
 }) {
   return (
     <Pressable
-      accessibilityRole="checkbox"
+      accessibilityRole={role}
       accessibilityState={{ checked: selected }}
       accessibilityLabel={label}
       onPress={onPress}
