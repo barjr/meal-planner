@@ -6,3 +6,15 @@ export const headerOptions = {
   headerStyle: { backgroundColor: colors.background },
   headerTitleStyle: { fontFamily: fonts.displayBold, fontSize: 18, color: colors.text },
 } as const;
+
+/**
+ * Header for the root screen of a tab: a large title on iOS that collapses as you
+ * scroll, over the page background, so content slides under the glass tab bar.
+ */
+export const tabRootHeaderOptions = {
+  ...headerOptions,
+  headerLargeTitle: true,
+  headerLargeTitleShadowVisible: false,
+  headerLargeStyle: { backgroundColor: colors.background },
+  headerLargeTitleStyle: { fontFamily: fonts.display, color: colors.text },
+} as const;
