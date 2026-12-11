@@ -11,6 +11,7 @@ import {
   type ScrollViewInstance,
 } from 'react-native';
 import type { Meal } from '../api/types';
+import { Odometer } from '../components/Odometer';
 import { TotalsBar } from '../components/TotalsBar';
 import { Badge, Banner, Button, Card, EmptyState } from '../components/ui';
 import { isProfileComplete, useApp } from '../state/AppState';
@@ -193,9 +194,10 @@ export function WeekScreen() {
 
         <Card>
           <Text style={text.overline}>Spent this week</Text>
-          <Text style={text.figure}>
-            {formatCents(plan.costCents)} of {formatCents(plan.budgetCents)}
-          </Text>
+          <Odometer
+            value={`${formatCents(plan.costCents)} of ${formatCents(plan.budgetCents)}`}
+            style={text.figure}
+          />
           {plan.members.map((m) => (
             <Text key={m.name} style={text.muted}>
               {m.name}: {snackCount(m.snacksPerDay)} · {m.plannedCalories.toLocaleString('en-US')}{' '}

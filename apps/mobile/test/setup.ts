@@ -20,3 +20,19 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockParams = {};
 });
+
+// Reanimated needs its native runtime, so stand in for the few APIs the app uses.
+// Animations finish instantly: withTiming returns its target value.
+jest.mock('react-native-reanimated', () => {
+  const { View } = jest.requireActual('react-native');
+  return {
+    __esModule: true,
+    default: { View },
+    Easing: { out: (f: unknown) => f, cubic: (t: number) => t },
+    ReduceMotion: { System: 'system' },
+    useAnimatedStyle: (fn: () => object) => fn(),
+    useReducedMotion: () => false,
+    useSharedValue: <T>(value: T) => ({ value }),
+    withTiming: <T>(to: T) => to,
+  };
+});
