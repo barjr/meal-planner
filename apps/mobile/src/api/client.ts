@@ -1,5 +1,15 @@
 import Constants from 'expo-constants';
-import type { PlanRequest, PlanResponse, Recipe, Selection, Store, SwapOption } from './types';
+import type { DietTag } from '@meal-planner/core';
+import type {
+  DiscoverRecipe,
+  DiscoverSummary,
+  PlanRequest,
+  PlanResponse,
+  Recipe,
+  Selection,
+  Store,
+  SwapOption,
+} from './types';
 
 /**
  * Where the API lives. EXPO_PUBLIC_API_URL wins; in development we fall back to the
@@ -63,6 +73,15 @@ export function createApi(baseUrl: string = apiBaseUrl(), fetchFn: FetchFn = fet
         selection,
         slot,
       }).then((r) => r.options),
+    searchRecipes: (query: string, diets: readonly DietTag[] = [], offset = 0) => {
+      const params = new URLSearchParams({ query, offset: String(offset) });
+      if (diets.length) params.set('diets', diets.join(','));
+      return request<{ results: DiscoverSummary[]; total: number; offset: number }>(
+        `/discover?${params.toString()}`,
+      );
+    },
+    getDiscoverRecipe: (id: number) =>
+      request<{ recipe: DiscoverRecipe }>(`/discover/${id}`).then((r) => r.recipe),
   };
 }
 

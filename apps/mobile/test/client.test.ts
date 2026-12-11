@@ -56,6 +56,18 @@ describe('createApi', () => {
     });
   });
 
+  it('searches recipes with diets and fetches one by id', async () => {
+    const fetchFn = respond(200, { results: [], total: 0, offset: 10 });
+    const api = createApi('http://x', fetchFn);
+    await api.searchRecipes('chicken soup', ['vegan', 'nut-free'], 10);
+    expect(fetchFn.mock.calls[0][0]).toBe(
+      'http://x/discover?query=chicken+soup&offset=10&diets=vegan%2Cnut-free',
+    );
+    const one = respond(200, { recipe: { id: 5 } });
+    expect(await createApi('http://x', one).getDiscoverRecipe(5)).toEqual({ id: 5 });
+    expect(one.mock.calls[0][0]).toBe('http://x/discover/5');
+  });
+
   it('encodes the ZIP code in the store search', async () => {
     const fetchFn = respond(200, { stores: [] });
     await createApi('http://x', fetchFn).findStores('45202');
