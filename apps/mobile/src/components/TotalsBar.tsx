@@ -110,7 +110,7 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   noteRow: { flexDirection: 'row', alignItems: 'center' },
-  note: { fontFamily: fonts.medium, fontSize: 12, color: colors.inkMuted },
+  note: { fontFamily: fonts.medium, fontSize: 12, lineHeight: 16, color: colors.inkMuted },
   track: {
     height: 8,
     borderRadius: 4,

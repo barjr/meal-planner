@@ -1,10 +1,20 @@
-import { render, screen } from '@testing-library/react-native';
+import { act, render, screen } from '@testing-library/react-native';
+import { AccessibilityInfo, Animated } from 'react-native';
 import { Odometer } from '../src/components/Odometer';
 
 /** Rolling digits are hidden from accessibility, so count them with hidden elements included. */
 const columns = () => screen.getAllByText('5', { includeHiddenElements: true }).length;
 
 describe('Odometer', () => {
+  let timing: jest.SpyInstance;
+
+  beforeEach(() => {
+    timing = jest.spyOn(Animated, 'timing');
+    jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(false);
+  });
+
+  afterEach(() => jest.restoreAllMocks());
+
   it('gives tests and screen readers the plain value', async () => {
     await render(<Odometer testID="total" value="$14.62" />);
     expect(screen.getByTestId('total')).toHaveTextContent('$14.62');
@@ -19,10 +29,30 @@ describe('Odometer', () => {
     expect(screen.getAllByText('$', { includeHiddenElements: true })).toHaveLength(1);
   });
 
-  it('updates to the new value and adds a column when the number grows', async () => {
+  it('adds a column when the number grows', async () => {
     const { rerender } = await render(<Odometer testID="total" value="$9.99" />);
     await rerender(<Odometer testID="total" value="$10.00" />);
     expect(screen.getByTestId('total')).toHaveTextContent('$10.00');
     expect(columns()).toBe(4);
+  });
+
+  it('rolls only the digits that changed, on the native driver', async () => {
+    const { rerender } = await render(<Odometer value="1,200" style={{ lineHeight: 20 }} />);
+    timing.mockClear();
+    await rerender(<Odometer value="1,500" style={{ lineHeight: 20 }} />);
+    expect(timing).toHaveBeenCalledTimes(1);
+    expect(timing).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ toValue: -5 * 20, useNativeDriver: true }),
+    );
+  });
+
+  it('jumps straight to the new value when Reduce Motion is on', async () => {
+    jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
+    const { rerender } = await render(<Odometer value="1,200" />);
+    await act(async () => {}); // let the Reduce Motion check resolve
+    timing.mockClear();
+    await rerender(<Odometer value="1,500" />);
+    expect(timing).not.toHaveBeenCalled();
   });
 });
