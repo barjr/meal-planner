@@ -97,7 +97,7 @@ Without the paid program, keep using Expo Go, now pointed at the deployed API so
 computer doesn't need to run the server:
 
 ```sh
-EXPO_PUBLIC_API_URL=https://meal-planner-api.onrender.com pnpm --filter mobile start --tunnel
+EXPO_PUBLIC_API_URL=https://meal-planner-api.onrender.com pnpm --filter @meal-planner/mobile start --tunnel
 ```
 
 ### Kroger sign-in from the installed app
