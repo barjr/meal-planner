@@ -220,7 +220,7 @@ pnpm typecheck   # strict TypeScript across the workspace
 TEST_DATABASE_URL=postgres://planner:planner@localhost:5432/meal_planner_test pnpm test
 ```
 
-381 tests today: the planner, cost model and diet rules in `core`, the price cache and substitution
+388 tests today: the planner, cost model and diet rules in `core`, the price cache and substitution
 logic, the live Kroger client against a scripted fake (auth, token refresh, batching,
 response parsing), seed data validation (every ingredient mapped, calories consistent
 with macros, diet coverage), HTTP integration tests against real Postgres, and mobile
