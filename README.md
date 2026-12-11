@@ -4,11 +4,10 @@ A mobile app that plans a week of breakfasts, lunches and dinners for a househol
 **within a grocery budget**, using **live prices from the user's nearby Kroger store**,
 while hitting each person's calorie target and respecting dietary restrictions.
 
-> **Status: Phase 1 of 4 (foundation).** The data model, curated recipes, Kroger
-> integration with a daily price cache, and the REST API are done and tested. The
-> planner (Phase 2), mobile screens (Phase 3) and TikTok credits, deployment and
-> results (Phase 4) come next. Screenshots, a demo GIF and measured planner results
-> will be added here as those phases land.
+> **Status: Phase 2 of 4.** The data model, curated recipes, Kroger integration with a
+> daily price cache, the REST API and the meal planner are done and tested. Mobile
+> screens (Phase 3) and TikTok credits, deployment and polish (Phase 4) come next.
+> Screenshots and a demo GIF will be added as those phases land.
 
 ## What it does (target for v1)
 
@@ -73,6 +72,32 @@ docs/             Design notes and how-tos
 | Read-through price cache, 24 h TTL per store                | Each product is fetched at most once a day per store, far below Kroger's limit of 10,000 product calls a day. If Kroger is down, older prices are served and marked stale. |
 | Oats and soy sauce treated as containing gluten             | Most aren't certified gluten-free; erring safe matters for celiac users.                                                                                                   |
 
+## The planner
+
+Weekly planning is a constrained optimization problem: the budget is a hard
+constraint, calories are a target, and ingredient overlap, low waste and variety are
+preferences. The planner builds a greedy first plan, then improves it with local
+search (single-meal swaps, block moves that consolidate a recipe, and leftover
+lunches) plus seeded perturbation restarts. Portions are sized per person to hit their
+calorie target and shrink only if the budget can't cover full portions. Details and
+trade-offs: [docs/planner.md](docs/planner.md).
+
+**Measured on 300 random households** (1–5 people, budgets of $35–85 per person per
+week, 30% of people with a dietary restriction, mock shelf prices; full tables in
+[docs/planner-results.md](docs/planner-results.md)):
+
+|                                  | Greedy only | Greedy + local search |
+| -------------------------------- | ----------- | --------------------- |
+| Plans within budget              | 77.0%       | **90.7%**             |
+| Calorie accuracy                 | 86.7%       | **92.8%**             |
+| Perishable waste, share of spend | 16.6%       | **9.3%**              |
+| Different lunches per week       | 5.1         | **6.1**               |
+| Median planning time             | 1 ms        | 200 ms                |
+
+With a moderate budget ($51–67 per person), 97.8% of plans fit the budget with 96.7%
+calorie accuracy; with $68 or more, 100% fit with 100% accuracy. Plans that fit come
+in 10.6% under budget on average.
+
 ## Running locally
 
 Requirements: Node 22, pnpm 10, and PostgreSQL 16 (Docker or a local install).
@@ -86,14 +111,24 @@ docker compose up -d
 # 2. Configure the API (mock Kroger mode works with no credentials)
 cp apps/api/.env.example apps/api/.env
 
-# 3. Create tables and load the 85 products and 60 recipes
+# 3. Create tables and load the 85 products and 66 recipes
 pnpm db:seed
 
 # 4. Start the API on http://localhost:3000
 pnpm dev:api
 ```
 
-Try it:
+Try it (plan a week for two at the mock store):
+
+```bash
+curl -X POST localhost:3000/plans -H 'Content-Type: application/json' -d '{
+  "locationId": "MOCK-001", "budgetCents": 12000,
+  "members": [{"name": "Sam", "dailyCalories": 2200},
+              {"name": "Alex", "dailyCalories": 1800, "restrictions": ["vegetarian"]}]
+}'
+```
+
+More requests:
 
 ```bash
 curl localhost:3000/health
@@ -121,16 +156,19 @@ curl "localhost:3000/recipes/black-bean-tacos/cost?locationId=MOCK-002"
    ```
    Until a product is mapped, live mode reports it as `unmapped`.
 
-## API (Phase 1)
+## API
 
-| Method and path                                  | Description                                                                                                           |
-| ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
-| `GET /health`                                    | Status and Kroger mode                                                                                                |
-| `GET /stores?zip=45202&limit=10`                 | Kroger-family stores near a ZIP code                                                                                  |
-| `GET /recipes?mealType=&diets=a,b&trending=true` | Recipe summaries with derived diet tags                                                                               |
-| `GET /recipes/:id`                               | Full recipe: ingredients, steps, nutrition per serving, creator credit                                                |
-| `GET /prices?locationId=&productIds=a,b`         | Prices at a store with status `ok`, `substituted`, `unavailable` or `unmapped`, plus `fetchedAt` and `stale`          |
-| `GET /recipes/:id/cost?locationId=&servings=`    | Cost to cook a recipe: whole packages, staples once, substitutes applied, unavailable items flagged, and `pricesAsOf` |
+| Method and path                                  | Description                                                                                                                                                                                                       |
+| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /health`                                    | Status and Kroger mode                                                                                                                                                                                            |
+| `GET /stores?zip=45202&limit=10`                 | Kroger-family stores near a ZIP code                                                                                                                                                                              |
+| `GET /recipes?mealType=&diets=a,b&trending=true` | Recipe summaries with derived diet tags                                                                                                                                                                           |
+| `GET /recipes/:id`                               | Full recipe: ingredients, steps, nutrition per serving, creator credit                                                                                                                                            |
+| `GET /prices?locationId=&productIds=a,b`         | Prices at a store with status `ok`, `substituted`, `unavailable` or `unmapped`, plus `fetchedAt` and `stale`                                                                                                      |
+| `GET /recipes/:id/cost?locationId=&servings=`    | Cost to cook a recipe: whole packages, staples once, substitutes applied, unavailable items flagged, and `pricesAsOf`                                                                                             |
+| `POST /plans`                                    | Plan a week. Body: `locationId`, `budgetCents`, `members` (`name`, `dailyCalories`, `restrictions`), optional `ownedStaples` and `seed`. Returns meals, portions, calories and a shopping list grouped by section |
+| `POST /plans/evaluate`                           | Re-score a user-edited plan (`selection`, `portionScale`)                                                                                                                                                         |
+| `POST /plans/swap-options`                       | Every recipe for one slot with the resulting cost, budget left and calories; over-budget options are flagged, not hidden                                                                                          |
 
 ## Testing
 
@@ -140,7 +178,7 @@ pnpm typecheck   # strict TypeScript across the workspace
 TEST_DATABASE_URL=postgres://planner:planner@localhost:5432/meal_planner_test pnpm test
 ```
 
-205 tests today: cost model and diet rules in `core`, the price cache and substitution
+267 tests today: the planner, cost model and diet rules in `core`, the price cache and substitution
 logic, the live Kroger client against a scripted fake (auth, token refresh, batching,
 response parsing), seed data validation (every ingredient mapped, calories consistent
 with macros, diet coverage), and HTTP integration tests against real Postgres. Without
@@ -151,14 +189,14 @@ Recipe coverage per diet (`pnpm --filter @meal-planner/api recipes:coverage`):
 
 | Diet           | Breakfast | Lunch | Dinner |
 | -------------- | --------- | ----- | ------ |
-| (none)         | 15        | 20    | 25     |
-| vegetarian     | 12        | 13    | 8      |
-| vegan          | 3         | 5     | 4      |
-| gluten-free    | 6         | 8     | 13     |
-| dairy-free     | 6         | 9     | 17     |
-| nut-free       | 12        | 19    | 25     |
-| pork-free      | 14        | 20    | 24     |
-| shellfish-free | 15        | 20    | 23     |
+| (none)         | 17        | 20    | 29     |
+| vegetarian     | 14        | 13    | 12     |
+| vegan          | 5         | 5     | 8      |
+| gluten-free    | 7         | 8     | 14     |
+| dairy-free     | 8         | 9     | 21     |
+| nut-free       | 14        | 19    | 28     |
+| pork-free      | 16        | 20    | 28     |
+| shellfish-free | 17        | 20    | 27     |
 
 ## Recipes and credits
 
