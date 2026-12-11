@@ -2,6 +2,10 @@
 module.exports = {
   preset: 'jest-expo',
   roots: ['<rootDir>/test'],
+  // The first render in a file lazily loads and transforms much of React Native. On a
+  // cold CI runner, running alongside the other packages' tests, that alone can pass
+  // Jest's 5 s default, so allow more time per test.
+  testTimeout: 20000,
   setupFilesAfterEnv: ['<rootDir>/test/setup.ts'],
   moduleNameMapper: {
     '^@meal-planner/core$': '<rootDir>/../../packages/core/src',
