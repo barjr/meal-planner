@@ -205,4 +205,109 @@ describeDb('API (integration)', () => {
       expect(line.lineTotalCents).toBeGreaterThan(0);
     });
   });
+  describe('POST /plans', () => {
+    const household = {
+      locationId: 'MOCK-001',
+      budgetCents: 15000,
+      members: [
+        { name: 'Sam', dailyCalories: 2200 },
+        { name: 'Alex', dailyCalories: 1800, restrictions: ['vegetarian'] },
+      ],
+      seed: 3,
+    };
+
+    it('plans a week within budget with a grouped shopping list', async () => {
+      const res = await request(app).post('/plans').send(household).expect(200);
+      const { plan, selection } = res.body;
+      expect(plan.meals).toHaveLength(21);
+      expect(plan.withinBudget).toBe(true);
+      expect(plan.costCents).toBeLessThanOrEqual(15000);
+      expect(plan.pricesAsOf).toEqual(expect.any(String));
+      const sectionTotal = plan.shoppingList.sections
+        .flatMap((s: { lines: Array<{ lineTotalCents: number }> }) => s.lines)
+        .reduce((sum: number, l: { lineTotalCents: number }) => sum + l.lineTotalCents, 0);
+      expect(sectionTotal).toBe(plan.costCents);
+      expect(new Set(selection.dinner).size).toBe(7);
+      // Alex is vegetarian, so no meat anywhere.
+      const recipes = await request(app).get('/recipes?diets=vegetarian');
+      const vegetarian = new Set(recipes.body.recipes.map((r: { id: string }) => r.id));
+      for (const meal of plan.meals) expect(vegetarian.has(meal.recipeId)).toBe(true);
+    });
+
+    it('evaluates a user-edited plan', async () => {
+      const { body } = await request(app).post('/plans').send(household).expect(200);
+      const edited = { ...body.selection, dinner: [...body.selection.dinner] };
+      const options = await request(app)
+        .post('/plans/swap-options')
+        .send({
+          ...household,
+          selection: body.selection,
+          portionScale: body.plan.portionScale,
+          slot: { day: 0, meal: 'dinner' },
+        })
+        .expect(200);
+      const alternative = options.body.options.find((o: { isCurrent: boolean }) => !o.isCurrent);
+      edited.dinner[0] = alternative.recipeId;
+      const ev = await request(app)
+        .post('/plans/evaluate')
+        .send({ ...household, selection: edited, portionScale: body.plan.portionScale })
+        .expect(200);
+      expect(ev.body.plan.budgetLeftCents).toBe(alternative.budgetLeftCents);
+    });
+
+    it('flags over-budget swaps rather than hiding them', async () => {
+      const { body } = await request(app).post('/plans').send(household).expect(200);
+      const tight = { ...household, budgetCents: body.plan.costCents };
+      const res = await request(app)
+        .post('/plans/swap-options')
+        .send({
+          ...tight,
+          selection: body.selection,
+          portionScale: body.plan.portionScale,
+          slot: { day: 1, meal: 'dinner' },
+        })
+        .expect(200);
+      expect(res.body.options.length).toBeGreaterThan(1);
+      expect(res.body.options.some((o: { overBudget: boolean }) => o.overBudget)).toBe(true);
+    });
+
+    it('cooks with substitutes at a store with gaps', async () => {
+      const res = await request(app)
+        .post('/plans')
+        .send({ ...household, locationId: 'MOCK-002' })
+        .expect(200);
+      const productIds = res.body.plan.shoppingList.sections.flatMap(
+        (s: { lines: Array<{ productId: string }> }) => s.lines.map((l) => l.productId),
+      );
+      expect(productIds).not.toContain('kale-chopped');
+      expect(productIds).not.toContain('avocado');
+    });
+
+    it('returns 422 for a plan that breaks a diet', async () => {
+      const { body } = await request(app).post('/plans').send(household).expect(200);
+      const edited = { ...body.selection, dinner: [...body.selection.dinner] };
+      edited.dinner[0] = 'turkey-chili'; // Alex is vegetarian
+      const res = await request(app)
+        .post('/plans/evaluate')
+        .send({ ...household, selection: edited })
+        .expect(422);
+      expect(res.body.error).toMatch(/doesn't fit/);
+    });
+
+    it('validates the request body', async () => {
+      await request(app)
+        .post('/plans')
+        .send({ ...household, members: [] })
+        .expect(400);
+      await request(app)
+        .post('/plans')
+        .send({ ...household, budgetCents: -5 })
+        .expect(400);
+      await request(app)
+        .post('/plans')
+        .set('Content-Type', 'application/json')
+        .send('{bad json')
+        .expect(400);
+    });
+  });
 });

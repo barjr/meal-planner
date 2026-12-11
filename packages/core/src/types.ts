@@ -24,6 +24,17 @@ export const STORE_SECTIONS = [
 ] as const;
 export type StoreSection = (typeof STORE_SECTIONS)[number];
 
+/**
+ * Sections whose leftovers spoil within a week or two. A half-used bag of rice
+ * carries over to next week; half a bag of spinach is waste.
+ */
+export const PERISHABLE_SECTIONS: readonly StoreSection[] = [
+  'produce',
+  'meat-seafood',
+  'dairy-eggs',
+  'bakery',
+];
+
 /** Things an ingredient can contain that matter for dietary restrictions. */
 export const ALLERGENS = [
   'meat',
