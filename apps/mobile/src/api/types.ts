@@ -115,13 +115,21 @@ export interface PlanRequest {
   ownedStaples: string[];
 }
 
-/** What happened when the shopping list was sent to the Kroger cart. */
-export interface CartResult {
-  /** Products added. */
-  added: number;
-  /** Packages added across those products. */
-  packages: number;
-  skipped: Array<{ productId: string; name: string | null; reason: string }>;
-  modality: 'PICKUP' | 'DELIVERY';
-  cartUrl: string;
+/** A Spoonacular search result. Only these fields may be kept on the device. */
+export interface DiscoverSummary {
+  id: number;
+  title: string;
+  image: string | null;
+}
+
+/** A Spoonacular recipe, fetched live and never stored. */
+export interface DiscoverRecipe extends DiscoverSummary {
+  servings: number;
+  readyInMinutes: number | null;
+  caloriesPerServing: number | null;
+  ingredients: string[];
+  steps: string[];
+  sourceName: string | null;
+  sourceUrl: string | null;
+  diets: string[];
 }

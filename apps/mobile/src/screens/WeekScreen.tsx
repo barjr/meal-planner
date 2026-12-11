@@ -22,6 +22,12 @@ const DAY_FULL_NAMES = [
   'Sunday',
 ];
 
+/** The dates of this week, Monday first, in the device's local time zone. */
+export function weekDates(now: Date = new Date()): Date[] {
+  const monday = now.getDate() - todayIndex(now);
+  return [0, 1, 2, 3, 4, 5, 6].map((d) => new Date(now.getFullYear(), now.getMonth(), monday + d));
+}
+
 /** The plan's day index (0 = Monday) for a date, today by default. */
 export function todayIndex(date: Date = new Date()): number {
   return (date.getDay() + 6) % 7;
@@ -115,7 +121,9 @@ export function WeekScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Open on today's weekday; the choice stays put while you swap meals and come back.
-  const [activeDay, setActiveDay] = useState(() => todayIndex());
+  const today = todayIndex();
+  const [activeDay, setActiveDay] = useState(today);
+  const dates = weekDates();
   const current = state.plan;
 
   async function generate() {
@@ -208,23 +216,47 @@ export function WeekScreen() {
         <View style={styles.days} accessibilityRole="tablist">
           {DAY_NAMES.map((day, d) => {
             const on = d === activeDay;
+            const isToday = d === today;
             return (
               <Pressable
                 key={day}
                 accessibilityRole="tab"
-                accessibilityLabel={`Show ${DAY_FULL_NAMES[d]}`}
+                accessibilityLabel={`Show ${DAY_FULL_NAMES[d]} ${dates[d]!.getDate()}${isToday ? ', today' : ''}`}
                 accessibilityState={{ selected: on }}
                 onPress={() => setActiveDay(d)}
-                style={[styles.day, on && styles.dayActive]}
+                style={[styles.day, isToday && styles.dayToday, on && styles.dayActive]}
               >
-                <Text style={[styles.dayText, on && styles.dayTextActive]}>{day}</Text>
+                <Text
+                  style={[
+                    styles.dayName,
+                    isToday && styles.dayNameToday,
+                    on && styles.dayTextActive,
+                  ]}
+                >
+                  {day}
+                </Text>
+                <Text style={[styles.dayNumber, on && styles.dayTextActive]}>
+                  {dates[d]!.getDate()}
+                </Text>
+                <View
+                  style={[
+                    styles.todayDot,
+                    isToday && { backgroundColor: on ? colors.inkBar : colors.primary },
+                  ]}
+                />
               </Pressable>
             );
           })}
         </View>
 
         <View style={styles.daySection}>
-          <Text style={styles.dayHeading}>{DAY_FULL_NAMES[activeDay]}</Text>
+          <View style={styles.dayHeadingRow}>
+            <Text style={styles.dayHeading}>
+              {DAY_FULL_NAMES[activeDay]},{' '}
+              {dates[activeDay]!.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+            </Text>
+            {activeDay === today && <Badge label="Today" tone="primary" />}
+          </View>
           <View style={styles.dayCard}>
             {MEAL_TYPES.map((meal, i) => {
               const m = plan.meals.find((x) => x.day === activeDay && x.meal === meal);
@@ -254,7 +286,8 @@ const styles = StyleSheet.create({
   days: { flexDirection: 'row', gap: 6 },
   day: {
     flex: 1,
-    minHeight: 44,
+    minHeight: 60,
+    paddingVertical: 6,
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.borderStrong,
@@ -262,9 +295,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  // Today keeps an emerald outline and dot whether or not it's the selected day.
+  dayToday: { borderColor: colors.primary, borderWidth: 1.5 },
   dayActive: { backgroundColor: colors.text, borderColor: colors.text },
-  dayText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.text },
+  dayName: { fontFamily: fonts.medium, fontSize: 11, color: colors.muted },
+  dayNameToday: { fontFamily: fonts.semibold, color: colors.primary },
+  dayNumber: { fontFamily: fonts.semibold, fontSize: 16, color: colors.text },
   dayTextActive: { color: colors.surface },
+  todayDot: { width: 5, height: 5, borderRadius: 3, marginTop: 2 },
+  dayHeadingRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   daySection: { gap: space.sm },
   dayHeading: {
     fontFamily: fonts.displayBold,

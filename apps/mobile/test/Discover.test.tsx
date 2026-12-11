@@ -1,0 +1,132 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { Linking } from 'react-native';
+import type { DiscoverRecipe } from '../src/api/types';
+import { DiscoverRecipeScreen } from '../src/screens/DiscoverRecipeScreen';
+import { DiscoverScreen, SPOONACULAR_URL } from '../src/screens/DiscoverScreen';
+import { EMPTY_PROFILE } from '../src/state/AppState';
+import { FAVORITES_KEY, resetFavoritesForTests } from '../src/state/favorites';
+import { fakeApi, renderWithState } from './fixtures';
+import { router, setParams } from './setup';
+
+const pasta: DiscoverRecipe = {
+  id: 715538,
+  title: 'Bruschetta pasta',
+  image: 'https://img/715538.jpg',
+  servings: 4,
+  readyInMinutes: 35,
+  caloriesPerServing: 512,
+  ingredients: ['1 lb penne', '4 roma tomatoes, diced'],
+  steps: ['Boil the pasta.', 'Toss with tomatoes.'],
+  sourceName: 'Example Kitchen',
+  sourceUrl: 'https://example.com/bruschetta-pasta',
+  diets: ['vegetarian'],
+};
+
+beforeEach(async () => {
+  resetFavoritesForTests();
+  await AsyncStorage.clear();
+});
+
+describe('DiscoverScreen', () => {
+  const vegetarianHousehold = {
+    ...EMPTY_PROFILE,
+    members: [{ name: 'Sam', dailyCalories: 2000, restrictions: ['vegetarian' as const] }],
+  };
+
+  it("searches with the household's diets and opens a result", async () => {
+    const api = fakeApi({
+      searchRecipes: jest.fn().mockResolvedValue({
+        results: [{ id: 715538, title: 'Bruschetta pasta', image: null }],
+        total: 1,
+        offset: 0,
+      }),
+    });
+    await renderWithState(<DiscoverScreen />, {
+      api,
+      state: { profile: { ...vegetarianHousehold, store: null } },
+    });
+    await fireEvent.changeText(screen.getByLabelText('Search recipes'), 'pasta');
+    await fireEvent.press(screen.getByRole('button', { name: 'Search' }));
+    expect(api.searchRecipes).toHaveBeenCalledWith('pasta', ['vegetarian'], 0);
+    expect(await screen.findByText('1 recipes found')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Open Bruschetta pasta' }));
+    expect(router.push).toHaveBeenCalledWith('/discover/715538');
+  });
+
+  it('can search without the diet filter', async () => {
+    const api = fakeApi();
+    await renderWithState(<DiscoverScreen />, {
+      api,
+      state: { profile: { ...vegetarianHousehold, store: null } },
+    });
+    await fireEvent(screen.getByLabelText("Match your household's diets"), 'valueChange', false);
+    await fireEvent.changeText(screen.getByLabelText('Search recipes'), 'soup');
+    await fireEvent.press(screen.getByRole('button', { name: 'Search' }));
+    expect(api.searchRecipes).toHaveBeenCalledWith('soup', [], 0);
+    expect(await screen.findByText('No recipes matched. Try another search.')).toBeTruthy();
+  });
+
+  it('shows saved recipes before a search, and the server error when search fails', async () => {
+    await AsyncStorage.setItem(
+      FAVORITES_KEY,
+      JSON.stringify([{ id: 1, title: 'Saved soup', image: null }]),
+    );
+    const api = fakeApi({
+      searchRecipes: jest.fn().mockRejectedValue(new Error('Recipe discovery is not set up yet.')),
+    });
+    await renderWithState(<DiscoverScreen />, { api });
+    expect(await screen.findByText('Saved soup')).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText('Search recipes'), 'soup');
+    await fireEvent.press(screen.getByRole('button', { name: 'Search' }));
+    expect(await screen.findByText('Recipe discovery is not set up yet.')).toBeTruthy();
+  });
+
+  it('links back to spoonacular', async () => {
+    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+    await renderWithState(<DiscoverScreen />);
+    await fireEvent.press(screen.getByText('Recipe search powered by spoonacular'));
+    expect(open).toHaveBeenCalledWith(SPOONACULAR_URL);
+  });
+});
+
+describe('DiscoverRecipeScreen', () => {
+  async function setup() {
+    setParams({ id: '715538' });
+    const api = fakeApi({ getDiscoverRecipe: jest.fn().mockResolvedValue(pasta) });
+    await renderWithState(<DiscoverRecipeScreen />, { api });
+    await screen.findByText('Bruschetta pasta');
+    return api;
+  }
+
+  it('shows the serving, ingredients, steps and source credit', async () => {
+    const api = await setup();
+    expect(api.getDiscoverRecipe).toHaveBeenCalledWith(715538);
+    expect(screen.getByText('1 serving = 512 cal · makes 4 · 35 min')).toBeTruthy();
+    expect(screen.getByText('• 1 lb penne')).toBeTruthy();
+    expect(screen.getByText('2. Toss with tomatoes.')).toBeTruthy();
+    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+    await fireEvent.press(screen.getByRole('link', { name: 'Recipe from Example Kitchen' }));
+    expect(open).toHaveBeenCalledWith('https://example.com/bruschetta-pasta');
+  });
+
+  it('saves only the id, title and image', async () => {
+    await setup();
+    await fireEvent.press(screen.getByRole('button', { name: '☆ Save recipe' }));
+    expect(screen.getByRole('button', { name: '★ Saved' })).toBeTruthy();
+    await waitFor(async () =>
+      expect(JSON.parse((await AsyncStorage.getItem(FAVORITES_KEY))!)).toEqual([
+        { id: 715538, title: 'Bruschetta pasta', image: 'https://img/715538.jpg' },
+      ]),
+    );
+  });
+
+  it('shows the error when the recipe cannot load', async () => {
+    setParams({ id: '9' });
+    const api = fakeApi({
+      getDiscoverRecipe: jest.fn().mockRejectedValue(new Error('Recipe not found')),
+    });
+    await renderWithState(<DiscoverRecipeScreen />, { api });
+    expect(await screen.findByText('Recipe not found')).toBeTruthy();
+  });
+});

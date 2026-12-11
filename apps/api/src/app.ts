@@ -15,7 +15,11 @@ import {
 } from '@meal-planner/core';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { z, ZodError } from 'zod';
-import { cartRouter, type CartDeps } from './cart/routes';
+import {
+  DiscoverNotConfiguredError,
+  SpoonacularError,
+  type DiscoverSource,
+} from './discover/spoonacular';
 import { KrogerApiError, type KrogerClient } from './kroger';
 import { loadStoreCatalog, type StoreCatalog } from './plans/plannerInput';
 import type { PriceService } from './prices/priceService';
@@ -27,8 +31,8 @@ export interface AppDeps {
   prices: PriceService;
   products: { byIds(ids: readonly string[]): Promise<Product[]> };
   krogerMode: 'mock' | 'live';
-  /** Kroger sign-in and add-to-cart; optional. */
-  cart?: Pick<CartDeps, 'customer' | 'sessions' | 'redirectUri'>;
+  /** Spoonacular recipe search for the Discover tab; optional. */
+  discover?: DiscoverSource;
 }
 
 const csv = <T extends z.ZodTypeAny>(item: T) =>
@@ -57,6 +61,12 @@ const recipesQuery = z.object({
 });
 
 const locationId = z.string().min(1).max(32);
+
+const discoverQuery = z.object({
+  query: z.string().trim().min(2, 'query must be at least 2 characters').max(100),
+  diets: csv(z.enum(DIET_TAGS)),
+  offset: z.coerce.number().int().min(0).max(900).default(0),
+});
 
 const pricesQuery = z.object({
   locationId,
@@ -324,9 +334,36 @@ export function createApp(deps: AppDeps): express.Express {
     }),
   );
 
-  if (deps.cart) {
-    app.use(cartRouter({ ...deps.cart, products: deps.products, krogerMode: deps.krogerMode }));
-  }
+  // Spoonacular recipes are fetched live for every request and never stored: their
+  // terms only allow keeping a recipe's id, title and image URL.
+  const discover = () => {
+    if (!deps.discover) throw new DiscoverNotConfiguredError();
+    return deps.discover;
+  };
+
+  app.get(
+    '/discover',
+    route(async (req, res) => {
+      const q = discoverQuery.parse(req.query);
+      const { results, total } = await discover().search({
+        query: q.query,
+        diets: q.diets,
+        offset: q.offset,
+        number: 10,
+      });
+      res.json({ results, total, offset: q.offset });
+    }),
+  );
+
+  app.get(
+    '/discover/:id',
+    route(async (req, res) => {
+      const id = z.coerce.number().int().positive().parse(req.params.id);
+      const recipe = await discover().get(id);
+      if (!recipe) return void res.status(404).json({ error: 'Recipe not found' });
+      res.json({ recipe });
+    }),
+  );
 
   app.use((_req, res) => {
     res.status(404).json({ error: 'Not found' });
@@ -344,6 +381,20 @@ export function createApp(deps: AppDeps): express.Express {
     }
     if (err instanceof SyntaxError && 'body' in (err as object)) {
       return res.status(400).json({ error: 'Request body must be valid JSON' });
+    }
+    if (err instanceof DiscoverNotConfiguredError) {
+      return res.status(503).json({ error: 'Recipe discovery is not set up yet.' });
+    }
+    if (err instanceof SpoonacularError) {
+      console.error(err);
+      if (err.status === 402) {
+        return res
+          .status(429)
+          .json({ error: "Today's recipe search limit is used up. Try again tomorrow." });
+      }
+      return res
+        .status(502)
+        .json({ error: 'Recipe search is unavailable right now. Try again shortly.' });
     }
     if (err instanceof KrogerApiError) {
       console.error(err);

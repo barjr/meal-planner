@@ -56,21 +56,16 @@ describe('createApi', () => {
     });
   });
 
-  it('sends the Kroger session as a bearer token when adding to the cart', async () => {
-    const fetchFn = respond(200, { added: 1 });
+  it('searches recipes with diets and fetches one by id', async () => {
+    const fetchFn = respond(200, { results: [], total: 0, offset: 10 });
     const api = createApi('http://x', fetchFn);
-    await api.addToCart('sess', [{ productId: 'onion', quantity: 2 }]);
-    const [url, init] = fetchFn.mock.calls[0];
-    expect(url).toBe('http://x/cart');
-    expect(init.method).toBe('POST');
-    expect(init.headers.Authorization).toBe('Bearer sess');
-    expect(JSON.parse(init.body)).toEqual({
-      items: [{ productId: 'onion', quantity: 2 }],
-      modality: 'PICKUP',
-    });
-    expect(api.krogerConnectUrl('exp://h/--/kroger-connected')).toBe(
-      'http://x/kroger/connect?returnTo=exp%3A%2F%2Fh%2F--%2Fkroger-connected',
+    await api.searchRecipes('chicken soup', ['vegan', 'nut-free'], 10);
+    expect(fetchFn.mock.calls[0][0]).toBe(
+      'http://x/discover?query=chicken+soup&offset=10&diets=vegan%2Cnut-free',
     );
+    const one = respond(200, { recipe: { id: 5 } });
+    expect(await createApi('http://x', one).getDiscoverRecipe(5)).toEqual({ id: 5 });
+    expect(one.mock.calls[0][0]).toBe('http://x/discover/5');
   });
 
   it('encodes the ZIP code in the store search', async () => {

@@ -1,6 +1,8 @@
 import Constants from 'expo-constants';
+import type { DietTag } from '@meal-planner/core';
 import type {
-  CartResult,
+  DiscoverRecipe,
+  DiscoverSummary,
   PlanRequest,
   PlanResponse,
   Recipe,
@@ -71,24 +73,15 @@ export function createApi(baseUrl: string = apiBaseUrl(), fetchFn: FetchFn = fet
         selection,
         slot,
       }).then((r) => r.options),
-
-    // Kroger sign-in and cart. The session id is a bearer secret for our server only;
-    // Kroger's own tokens never reach the phone.
-    krogerConnectUrl: (returnTo: string) =>
-      `${baseUrl}/kroger/connect?${new URLSearchParams({ returnTo }).toString()}`,
-    exchangeKrogerCode: (code: string) =>
-      post<{ sessionId: string }>('/kroger/session', { code }).then((r) => r.sessionId),
-    signOutKroger: (sessionId: string) =>
-      request<unknown>('/kroger/session', {
-        method: 'DELETE',
-        headers: { Authorization: `Bearer ${sessionId}` },
-      }).catch(() => undefined),
-    addToCart: (sessionId: string, items: Array<{ productId: string; quantity: number }>) =>
-      request<CartResult>('/cart', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${sessionId}` },
-        body: JSON.stringify({ items, modality: 'PICKUP' }),
-      }),
+    searchRecipes: (query: string, diets: readonly DietTag[] = [], offset = 0) => {
+      const params = new URLSearchParams({ query, offset: String(offset) });
+      if (diets.length) params.set('diets', diets.join(','));
+      return request<{ results: DiscoverSummary[]; total: number; offset: number }>(
+        `/discover?${params.toString()}`,
+      );
+    },
+    getDiscoverRecipe: (id: number) =>
+      request<{ recipe: DiscoverRecipe }>(`/discover/${id}`).then((r) => r.recipe),
   };
 }
 
