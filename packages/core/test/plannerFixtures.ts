@@ -278,6 +278,25 @@ export const recipes: Recipe[] = [
     ],
     'saffron-rice',
   ),
+  recipe(
+    'snack',
+    200,
+    [
+      ['bread', 4],
+      ['cheese', 60],
+    ],
+    'cheese-crackers',
+  ),
+  recipe('snack', 150, [['eggs', 8]], 'boiled-eggs'),
+  recipe(
+    'snack',
+    180,
+    [
+      ['beans', 400],
+      ['oil', 10],
+    ],
+    'roasted-beans',
+  ),
 ];
 
 export const couple: HouseholdMember[] = [

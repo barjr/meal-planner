@@ -19,6 +19,8 @@ export interface Selection {
   breakfast: string[];
   lunch: Array<string | null>;
   dinner: string[];
+  /** One snack recipe per day. Each person eats 0 or more whole servings of it. */
+  snack: string[];
 }
 
 export interface SlotRef {
@@ -43,11 +45,18 @@ export interface ScoreWeights {
   dinnerRepeat: number;
   /** Points per leftover lunch; small, so leftovers are used when they save money. */
   leftoverLunch: number;
+  /** Points each time a snack recipe repeats within the week. */
+  snackRepeat: number;
 }
 
 export interface PlannerOptions {
-  /** Share of each person's daily calories the planned meals should cover (the rest is snacks). */
+  /**
+   * Share of each person's daily calories the plan should cover, snacks included. The
+   * rest leaves room for drinks and extras.
+   */
   calorieCoverage: number;
+  /** Most snack servings one person eats in a day. */
+  maxSnacksPerDay: number;
   allowLeftoverLunches: boolean;
   /** Seed for the random number generator, so plans are reproducible. */
   seed: number;
@@ -78,13 +87,18 @@ export interface PlannedMeal {
   recipeId: string;
   /** True for a lunch made from the previous night's dinner. */
   isLeftover: boolean;
-  /** Servings cooked for this meal: one per person. */
+  /**
+   * Servings made. One per person for breakfast, lunch and dinner; for a snack, the
+   * sum of everyone's snack servings that day (0 when nobody needs one).
+   */
   servings: number;
   calories: number;
 }
 
 export interface MemberCalories {
   name: string;
+  /** Whole snack servings this person eats each day, sized to their calorie target. */
+  snacksPerDay: number;
   plannedCalories: number;
   targetCalories: number;
 }
@@ -104,7 +118,7 @@ export interface PlanEvaluation {
    * of a loaf). Shelf-stable leftovers carry over to next week, so they don't count.
    */
   wasteCents: Cents;
-  repeats: { breakfast: number; lunch: number; dinner: number };
+  repeats: { breakfast: number; lunch: number; dinner: number; snack: number };
   leftoverLunches: number;
   score: number;
   meals: PlannedMeal[];

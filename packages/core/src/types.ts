@@ -8,7 +8,7 @@ export type Cents = number;
 /** Base unit a product is measured in. Recipe quantities use the same unit as their product. */
 export type Unit = 'g' | 'ml' | 'each';
 
-export const MEAL_TYPES = ['breakfast', 'lunch', 'dinner'] as const;
+export const MEAL_TYPES = ['breakfast', 'lunch', 'dinner', 'snack'] as const;
 export type MealType = (typeof MEAL_TYPES)[number];
 
 export const STORE_SECTIONS = [

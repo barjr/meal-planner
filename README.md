@@ -79,7 +79,8 @@ constraint, calories are a target, and ingredient overlap, low waste and variety
 preferences. The planner builds a greedy first plan, then improves it with local
 search (single-meal swaps, block moves that consolidate a recipe, and leftover
 lunches) plus seeded perturbation restarts. Everyone eats exactly one serving of each
-meal, so calorie targets are met by choosing recipes, never by resizing portions. Details and
+meal, never a resized portion; each person also gets 0–3 whole snack servings a day,
+sized to their own calorie target. Details and
 trade-offs: [docs/planner.md](docs/planner.md).
 
 **Measured on 300 random households** (1–5 people, budgets of $35–85 per person per
@@ -88,17 +89,16 @@ week, 30% of people with a dietary restriction, mock shelf prices; full tables i
 
 |                                  | Greedy only | Greedy + local search |
 | -------------------------------- | ----------- | --------------------- |
-| Plans within budget              | 76.3%       | **89.7%**             |
-| Calorie accuracy                 | 71.0%       | **76.3%**             |
-| Perishable waste, share of spend | 13.4%       | **10.1%**             |
+| Plans within budget              | 76.3%       | **90.7%**             |
+| Calorie accuracy                 | 87.4%       | **91.4%**             |
+| Perishable waste, share of spend | 12.3%       | **9.6%**              |
 | Different lunches per week       | 5.5         | **6.3**               |
-| Median planning time             | 1 ms        | 65 ms                 |
+| Median planning time             | 1 ms        | 158 ms                |
 
-With a moderate budget ($51–67 per person), 97.8% of plans fit the budget; with $68 or
-more, 100% fit. Calorie accuracy is lower than budget fit because everyone eats exactly
-one serving: on average the week's meals cover 77.5% of the calorie target, so the
-shortfall comes from the recipes' serving sizes rather than from money. Plans that fit
-come in 20.3% under budget on average.
+With a moderate budget ($51–67 per person), 97.8% of plans fit the budget with 92.9%
+calorie accuracy; with $68 or more, 100% fit with 97.3% accuracy. Snacks raised
+accuracy from 76.3% when everyone ate only one serving of three meals. Plans that fit
+come in 16.0% under budget on average.
 
 ## Running locally
 
@@ -113,7 +113,7 @@ docker compose up -d
 # 2. Configure the API (mock Kroger mode works with no credentials)
 cp apps/api/.env.example apps/api/.env
 
-# 3. Create tables and load the 85 products and 66 recipes
+# 3. Create tables and load the 85 products and 75 recipes
 pnpm db:seed
 
 # 4. Start the API on http://localhost:3000
@@ -205,16 +205,16 @@ every push.
 
 Recipe coverage per diet (`pnpm --filter @meal-planner/api recipes:coverage`):
 
-| Diet           | Breakfast | Lunch | Dinner |
-| -------------- | --------- | ----- | ------ |
-| (none)         | 17        | 20    | 29     |
-| vegetarian     | 14        | 13    | 12     |
-| vegan          | 5         | 5     | 8      |
-| gluten-free    | 7         | 8     | 14     |
-| dairy-free     | 8         | 9     | 21     |
-| nut-free       | 14        | 19    | 28     |
-| pork-free      | 16        | 20    | 28     |
-| shellfish-free | 17        | 20    | 27     |
+| Diet           | Breakfast | Lunch | Dinner | Snack |
+| -------------- | --------- | ----- | ------ | ----- |
+| (none)         | 17        | 20    | 29     | 9     |
+| vegetarian     | 14        | 13    | 12     | 9     |
+| vegan          | 5         | 5     | 8      | 6     |
+| gluten-free    | 7         | 8     | 14     | 8     |
+| dairy-free     | 8         | 9     | 21     | 7     |
+| nut-free       | 14        | 19    | 28     | 7     |
+| pork-free      | 16        | 20    | 28     | 9     |
+| shellfish-free | 17        | 20    | 27     | 9     |
 
 ## Recipes and credits
 

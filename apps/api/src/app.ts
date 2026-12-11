@@ -85,6 +85,7 @@ const selection = z.object({
   breakfast: z.array(z.string().min(1)).length(7),
   lunch: z.array(z.string().min(1).nullable()).length(7),
   dinner: z.array(z.string().min(1)).length(7),
+  snack: z.array(z.string().min(1)).length(7),
 });
 
 const evaluateBody = planBody.extend({ selection });

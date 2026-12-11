@@ -24,7 +24,7 @@ describe('planWeek: plan shape', () => {
 
   it('fills every meal of every day', () => {
     for (const meal of MEAL_TYPES) expect(result.selection[meal]).toHaveLength(DAYS);
-    expect(result.evaluation.meals).toHaveLength(DAYS * 3);
+    expect(result.evaluation.meals).toHaveLength(DAYS * 4);
   });
 
   it('puts each recipe in a slot of its own meal type', () => {
@@ -100,11 +100,32 @@ describe('planWeek: budget is a hard constraint', () => {
 describe('planWeek: calories', () => {
   it('gives everyone exactly one serving of every meal', () => {
     const r = plan(30000, family);
-    for (const meal of r.evaluation.meals) {
+    for (const meal of r.evaluation.meals.filter((m) => m.meal !== 'snack')) {
       expect(meal.servings).toBe(family.length);
     }
-    const planned = r.evaluation.members.map((m) => m.plannedCalories);
-    expect(new Set(planned).size).toBe(1);
+  });
+
+  it('sizes whole snack servings to each person, more for bigger targets', () => {
+    const r = plan(30000, family);
+    const [sam, alex, kid] = r.evaluation.members;
+    for (const m of r.evaluation.members) expect(Number.isInteger(m.snacksPerDay)).toBe(true);
+    expect(sam!.snacksPerDay).toBeGreaterThan(kid!.snacksPerDay);
+    expect(sam!.plannedCalories).toBeGreaterThan(alex!.plannedCalories);
+    const snackServings = r.evaluation.members.reduce((n, m) => n + m.snacksPerDay, 0);
+    for (const meal of r.evaluation.meals.filter((m) => m.meal === 'snack')) {
+      expect(meal.servings).toBe(snackServings);
+    }
+  });
+
+  it('drops snacks before going over budget', () => {
+    const roomy = plan(30000, couple);
+    const snacks = roomy.evaluation.members.reduce((n, m) => n + m.snacksPerDay, 0);
+    expect(snacks).toBeGreaterThan(0);
+    const tight = evaluatePlan(
+      { ...baseInput, budgetCents: roomy.evaluation.costCents - 1, members: couple },
+      roomy.selection,
+    );
+    expect(tight.members.reduce((n, m) => n + m.snacksPerDay, 0)).toBeLessThan(snacks);
   });
 
   it('chooses meals that bring calories close to the target', () => {
@@ -120,8 +141,11 @@ describe('planWeek: calories', () => {
   it('warns when one serving each is far from a target, without shrinking portions', () => {
     const r = plan(30000, [{ name: 'Tiny', dailyCalories: 500, restrictions: [] }]);
     expect(r.evaluation.calorieError).toBeGreaterThan(0.5);
-    expect(r.warnings.join(' ')).toMatch(/of Tiny's calorie target at one serving each/);
-    for (const meal of r.evaluation.meals) expect(meal.servings).toBe(1);
+    expect(r.warnings.join(' ')).toMatch(/cover \d+% of Tiny's calorie target/);
+    expect(r.evaluation.members[0]!.snacksPerDay).toBe(0);
+    for (const meal of r.evaluation.meals.filter((m) => m.meal !== 'snack')) {
+      expect(meal.servings).toBe(1);
+    }
   });
 
   it('honours a custom calorie coverage', () => {
@@ -231,6 +255,7 @@ describe('evaluatePlan', () => {
   const selection: Selection = {
     breakfast: Array(7).fill('oatmeal'),
     lunch: ['rice-beans', null, 'rice-beans', null, 'rice-beans', null, 'rice-beans'],
+    snack: Array(7).fill('boiled-eggs'),
     dinner: [
       'beans-rice',
       'fried-rice',
@@ -245,7 +270,7 @@ describe('evaluatePlan', () => {
 
   it('counts repeats and leftovers', () => {
     const ev = evaluatePlan(input, selection);
-    expect(ev.repeats).toEqual({ breakfast: 6, lunch: 3, dinner: 0 });
+    expect(ev.repeats).toEqual({ breakfast: 6, lunch: 3, dinner: 0, snack: 6 });
     expect(ev.leftoverLunches).toBe(3);
   });
 
@@ -330,8 +355,8 @@ describe('swapOptions', () => {
   });
 
   it('flags exactly the options that cost more than the budget', () => {
-    const ev = evaluatePlan(input, base.selection);
-    const budget = ev.costCents - 1;
+    // Far too little money: even with no snacks the current plan is over budget.
+    const budget = 1000;
     const tight = swapOptions({ ...input, budgetCents: budget }, base.selection, slot);
     for (const o of tight) expect(o.overBudget).toBe(o.costCents > budget);
     expect(tight.find((o) => o.isCurrent)!.overBudget).toBe(true);

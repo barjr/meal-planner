@@ -230,7 +230,7 @@ describeDb('API (integration)', () => {
     it('plans a week within budget with a grouped shopping list', async () => {
       const res = await request(app).post('/plans').send(household).expect(200);
       const { plan, selection } = res.body;
-      expect(plan.meals).toHaveLength(21);
+      expect(plan.meals).toHaveLength(28);
       expect(plan.withinBudget).toBe(true);
       expect(plan.costCents).toBeLessThanOrEqual(15000);
       expect(plan.pricesAsOf).toEqual(expect.any(String));
@@ -239,8 +239,16 @@ describeDb('API (integration)', () => {
         .reduce((sum: number, l: { lineTotalCents: number }) => sum + l.lineTotalCents, 0);
       expect(sectionTotal).toBe(plan.costCents);
       expect(new Set(selection.dinner).size).toBe(7);
+      // Snacks: whole servings per person, summed for the day.
+      const snacks = plan.members.reduce(
+        (n: number, m: { snacksPerDay: number }) => n + m.snacksPerDay,
+        0,
+      );
+      for (const m of plan.meals.filter((x: { meal: string }) => x.meal === 'snack')) {
+        expect(m.servings).toBe(snacks);
+      }
       // Everyone eats one serving; each meal says what a serving is and its calories.
-      for (const m of plan.meals) {
+      for (const m of plan.meals.filter((x: { meal: string }) => x.meal !== 'snack')) {
         expect(m.servings).toBe(2);
         expect(m.servingSize).toEqual(expect.any(String));
         expect(m.calories).toBe(m.caloriesPerServing * 2);

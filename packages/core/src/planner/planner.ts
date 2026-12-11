@@ -18,6 +18,7 @@ import {
 
 export const DEFAULT_OPTIONS: PlannerOptions = {
   calorieCoverage: 0.9,
+  maxSnacksPerDay: 3,
   allowLeftoverLunches: true,
   seed: 1,
   greedyOnly: false,
@@ -32,6 +33,7 @@ export const DEFAULT_OPTIONS: PlannerOptions = {
     lunchRepeat: 2,
     dinnerRepeat: 25,
     leftoverLunch: 0.5,
+    snackRepeat: 0.5,
   },
 };
 
@@ -58,7 +60,7 @@ function prepare(input: PlannerInput): Prepared {
 
   const restrictions = [...new Set(input.members.flatMap((m) => m.restrictions))] as DietTag[];
   const excluded: ExcludedRecipe[] = [];
-  const byMeal: Record<MealType, Recipe[]> = { breakfast: [], lunch: [], dinner: [] };
+  const byMeal: Record<MealType, Recipe[]> = { breakfast: [], lunch: [], dinner: [], snack: [] };
   for (const recipe of input.recipes) {
     if (!suitsHousehold(recipe, input.products, restrictions)) {
       excluded.push({ recipeId: recipe.id, reason: 'diet' });
@@ -124,6 +126,7 @@ function withSlot(sel: Selection, slot: SlotRef, id: string | null): Selection {
     breakfast: [...sel.breakfast],
     lunch: [...sel.lunch],
     dinner: [...sel.dinner],
+    snack: [...sel.snack],
   };
   if (slot.meal === 'lunch') next.lunch[slot.day] = id;
   else next[slot.meal][slot.day] = id!;
@@ -145,7 +148,7 @@ const ALL_SLOTS: SlotRef[] = Array.from({ length: DAYS }, (_, day) =>
 
 /**
  * Greedy construction. Fills dinners first (the tightest constraint), then lunches,
- * then breakfasts. Each slot gets the recipe with the lowest marginal cost per
+ * breakfasts and snacks. Each slot gets the recipe with the lowest marginal cost per
  * calorie given what's already planned, so ingredients already being bought make
  * recipes that share them look cheap. Penalties discourage repeats.
  */
@@ -186,10 +189,11 @@ function greedy(p: Prepared): Selection {
     breakfast: Array(DAYS).fill(''),
     lunch: Array(DAYS).fill(''),
     dinner: Array(DAYS).fill(''),
+    snack: Array(DAYS).fill(''),
   };
   const recipeOf = (id: string) => ctx.recipes.get(id)!;
 
-  for (const meal of ['dinner', 'lunch', 'breakfast'] as const) {
+  for (const meal of ['dinner', 'lunch', 'breakfast', 'snack'] as const) {
     for (let day = 0; day < DAYS; day++) {
       const slot = { day, meal };
       let bestId: string | null | undefined;
@@ -203,12 +207,12 @@ function greedy(p: Prepared): Selection {
         } else {
           const recipe = recipeOf(id);
           const repeats = (sel[meal] as Array<string | null>).filter((x) => x === id).length;
-          const repeatWeight =
-            meal === 'breakfast'
-              ? w.breakfastRepeat
-              : meal === 'lunch'
-                ? w.lunchRepeat
-                : w.dinnerRepeat;
+          const repeatWeight = {
+            breakfast: w.breakfastRepeat,
+            lunch: w.lunchRepeat,
+            dinner: w.dinnerRepeat,
+            snack: w.snackRepeat,
+          }[meal];
           score =
             marginal(recipe, 1) / 100 / (recipe.nutrition.calories / 500) + repeats * repeatWeight;
         }
@@ -269,10 +273,10 @@ function localSearch(
       if (counter.evaluations >= p.ctx.options.maxEvaluations) break;
     }
 
-    // Block moves: replace every occurrence of one breakfast or lunch with another.
+    // Block moves: replace every occurrence of one breakfast, lunch or snack with another.
     // Single-slot moves can't drop a product whose package several meals share, so
     // on tight budgets they stall; consolidating a recipe can free whole packages.
-    for (const meal of ['breakfast', 'lunch'] as const) {
+    for (const meal of ['breakfast', 'lunch', 'snack'] as const) {
       const ids = sel[meal] as Array<string | null>;
       for (const from of new Set(ids.filter((x): x is string => x !== null))) {
         let bestSel: Selection | null = null;
@@ -355,7 +359,7 @@ export function planWeek(input: PlannerInput): PlanResult {
     const share = m.plannedCalories / m.targetCalories;
     if (share < 0.85 || share > 1.15) {
       warnings.push(
-        `Meals cover ${Math.round(share * 100)}% of ${m.name}'s calorie target at one serving each.`,
+        `Meals and snacks cover ${Math.round(share * 100)}% of ${m.name}'s calorie target.`,
       );
     }
   }

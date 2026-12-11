@@ -6,16 +6,16 @@ pure TypeScript with no I/O, so it runs the same on the server and in tests.
 
 ## The problem
 
-|                              | Treated as      | How                                                                                                                                                                                |
-| ---------------------------- | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Weekly budget                | Hard constraint | Over-budget plans get 1,000 points per dollar over, so any plan within budget beats any plan over it.                                                                              |
-| Calorie targets              | Target          | Everyone eats one serving per meal, so recipes are chosen to bring the week close to 90% of each person's daily calories × 7. Error is penalised at 3 points per percentage point. |
-| Dietary restrictions         | Hard constraint | A recipe is only eligible if it suits every member. Diet tags come from ingredient allergens.                                                                                      |
-| No repeated dinners          | Hard constraint | Unless a diet leaves fewer than seven dinners; then repeats are allowed with a large penalty and a warning.                                                                        |
-| Ingredient overlap and waste | Preference      | Perishable food left in opened packages costs 1 point per dollar. Sharing a bag of spinach between two recipes lowers waste and cost.                                              |
-| Variety                      | Preference      | 1.5 points per repeated breakfast, 2 per repeated lunch.                                                                                                                           |
-| Leftover lunches             | Option          | A lunch can be the previous night's dinner, cooked as a double batch. 0.5 points each, so leftovers are used when they save money or waste.                                        |
-| Spending less                | Tie-breaker     | 0.2 points per percentage point of the budget spent.                                                                                                                               |
+|                              | Treated as      | How                                                                                                                                                                                      |
+| ---------------------------- | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Weekly budget                | Hard constraint | Over-budget plans get 1,000 points per dollar over, so any plan within budget beats any plan over it.                                                                                    |
+| Calorie targets              | Target          | Everyone eats one serving of each meal plus 0–3 whole snack servings a day, sized to their own target of 90% of daily calories × 7. Error is penalised at 3 points per percentage point. |
+| Dietary restrictions         | Hard constraint | A recipe is only eligible if it suits every member. Diet tags come from ingredient allergens.                                                                                            |
+| No repeated dinners          | Hard constraint | Unless a diet leaves fewer than seven dinners; then repeats are allowed with a large penalty and a warning.                                                                              |
+| Ingredient overlap and waste | Preference      | Perishable food left in opened packages costs 1 point per dollar. Sharing a bag of spinach between two recipes lowers waste and cost.                                                    |
+| Variety                      | Preference      | 1.5 points per repeated breakfast, 2 per repeated lunch, 0.5 per repeated snack.                                                                                                         |
+| Leftover lunches             | Option          | A lunch can be the previous night's dinner, cooked as a double batch. 0.5 points each, so leftovers are used when they save money or waste.                                              |
+| Spending less                | Tie-breaker     | 0.2 points per percentage point of the budget spent.                                                                                                                                     |
 
 All of this is one score (lower is better), computed by `evaluate()`. The weights live
 in `DEFAULT_OPTIONS` and can be overridden per call.
@@ -27,16 +27,22 @@ to whole packages, which is what makes overlap pay off. Pantry staples are bough
 however much is used, and staples the household already owns cost nothing. Prices are
 integer cents.
 
-## Servings
+## Servings and snacks
 
-Everyone eats exactly one serving of every meal, and each meal is cooked for the
-number of people (twice that for a dinner that becomes the next day's lunch). Portions
-are never scaled. Calorie targets are met only by choosing recipes, so a household
-whose targets are far from what one serving of each meal provides gets a warning such
-as "Meals cover 78% of Sam's calorie target at one serving each."
+Everyone eats exactly one serving of breakfast, lunch and dinner, and each is cooked
+for the number of people (twice that for a dinner that becomes the next day's lunch).
+Portions are never scaled.
 
-Because everyone eats the same meals in the same amounts, a child and an adult in the
-same household get the same calories, and at most one of them can be on target.
+One serving of each meal gives about 1,400 calories a day, which is short for most
+adults, and the same for everyone. So each day also has a snack recipe (apple with
+peanut butter, hummus and carrots, hard-boiled eggs and so on), and each person eats a
+**whole number of snack servings a day, from 0 to 3**, chosen to bring them closest to
+their own target. A 2,600-calorie adult might get 3 snacks while a child gets none. The
+snack is made in the total number of servings for the day.
+
+If snacks push the plan over budget, they're dropped one at a time from whoever has
+the most, because the budget is the hard constraint. A person still more than 15% off
+target gets a warning such as "Meals and snacks cover 82% of Sam's calorie target."
 
 ## Search
 

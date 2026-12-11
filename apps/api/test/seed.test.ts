@@ -56,6 +56,7 @@ describe('seed recipes', () => {
     expect(count('lunch')).toBeGreaterThanOrEqual(20);
     // Seven distinct dinners are required; 25 leaves room for diets and swaps.
     expect(count('dinner')).toBeGreaterThanOrEqual(25);
+    expect(count('snack')).toBeGreaterThanOrEqual(8);
   });
 
   it.each(seedRecipes.map((r) => [r.id, r] as const))(

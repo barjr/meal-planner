@@ -74,4 +74,14 @@ export const servingSizes: Record<string, string> = {
   'lentil-bolognese': '1 1/2 cups pasta with sauce',
   'vegan-burrito-bowls': '1 bowl, about 2 cups',
   'peanut-veggie-stir-fry': '1 1/2 cups stir-fry over 3/4 cup rice',
+  // Snacks
+  'apple-peanut-butter': '1 apple with 2 tbsp peanut butter',
+  'hummus-carrot-sticks': '1 cup carrot sticks with 1/4 cup hummus',
+  'yogurt-berries-honey': '3/4 cup yogurt with 1/2 cup berries',
+  'hard-boiled-eggs': '2 eggs',
+  'banana-peanut-butter': '1 banana with 2 tbsp peanut butter',
+  'cottage-cheese-berries': '1/2 cup cottage cheese with 1/2 cup berries',
+  'roasted-chickpeas': '1/2 cup',
+  'tortilla-chips-salsa': '3 tortillas of chips with 1/4 cup salsa',
+  'banana-oat-cookies': '2 cookies',
 };
