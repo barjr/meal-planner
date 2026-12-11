@@ -90,6 +90,8 @@ export interface Recipe {
   name: string;
   mealType: MealType;
   servings: number;
+  /** What one serving looks like in plain words, e.g. "1 1/2 cups" or "2 tacos". */
+  servingSize?: string;
   /** Nutrition per single serving. */
   nutrition: Nutrition;
   prepMinutes: number;
