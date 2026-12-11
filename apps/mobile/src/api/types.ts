@@ -1,0 +1,106 @@
+import type { DietTag, MealType, StoreSection } from '@meal-planner/core';
+
+/** Response shapes of the meal planner API. Kept in one place so screens stay simple. */
+
+export interface Store {
+  locationId: string;
+  name: string;
+  chain: string;
+  address: { line1: string; city: string; state: string; zipCode: string };
+}
+
+export interface Member {
+  name: string;
+  dailyCalories: number;
+  restrictions: DietTag[];
+}
+
+export interface Selection {
+  breakfast: string[];
+  lunch: Array<string | null>;
+  dinner: string[];
+}
+
+export interface Meal {
+  day: number;
+  meal: MealType;
+  recipeId: string;
+  name: string;
+  isLeftover: boolean;
+  servings: number;
+  calories: number;
+}
+
+export interface ShoppingLine {
+  productId: string;
+  name: string;
+  section: StoreSection;
+  quantityUsed: number;
+  packages: number;
+  unitPriceCents: number | null;
+  lineTotalCents: number | null;
+  isStaple: boolean;
+  usedBy: string[];
+}
+
+export interface Plan {
+  costCents: number;
+  budgetCents: number;
+  budgetLeftCents: number;
+  withinBudget: boolean;
+  portionScale: number;
+  caloriesPlanned: number;
+  calorieTarget: number;
+  members: Array<{
+    name: string;
+    portion: number;
+    plannedCalories: number;
+    targetCalories: number;
+  }>;
+  wasteCents: number;
+  meals: Meal[];
+  shoppingList: {
+    totalCents: number;
+    sections: Array<{ section: StoreSection; lines: ShoppingLine[] }>;
+  };
+  pricesAsOf: string | null;
+  pricesStale: boolean;
+}
+
+export interface PlanResponse {
+  selection: Selection;
+  plan: Plan;
+  warnings?: string[];
+}
+
+export interface SwapOption {
+  recipeId: string;
+  name: string;
+  costCents: number;
+  budgetLeftCents: number;
+  overBudget: boolean;
+  caloriesPlanned: number;
+  scoreDelta: number;
+  isCurrent: boolean;
+}
+
+export interface Recipe {
+  id: string;
+  name: string;
+  mealType: MealType;
+  servings: number;
+  nutrition: { calories: number; proteinG: number; carbsG: number; fatG: number };
+  prepMinutes: number;
+  steps: string[];
+  ingredients: Array<{ productId: string; name: string; quantity: number; display: string }>;
+  creator: { handle: string; profileUrl: string; videoUrl: string } | null;
+  isTrending: boolean;
+  dietTags: DietTag[];
+}
+
+export interface PlanRequest {
+  locationId: string;
+  budgetCents: number;
+  members: Member[];
+  ownedStaples: string[];
+}
