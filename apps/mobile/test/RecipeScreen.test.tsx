@@ -1,0 +1,54 @@
+import { screen } from '@testing-library/react-native';
+import type { Recipe } from '../src/api/types';
+import { RecipeScreen } from '../src/screens/RecipeScreen';
+import { fakeApi, renderWithState } from './fixtures';
+import { setParams } from './setup';
+
+const recipe: Recipe = {
+  id: 'lentil-soup',
+  name: 'Hearty lentil soup',
+  mealType: 'lunch',
+  servings: 6,
+  servingSize: '1 1/2 cups',
+  nutrition: { calories: 300, proteinG: 18, carbsG: 48, fatG: 4 },
+  prepMinutes: 45,
+  steps: ['Soften the vegetables.', 'Simmer 30 minutes.'],
+  ingredients: [
+    { productId: 'lentils-dry', name: 'Dry lentils, 1 lb', quantity: 454, display: '1 lb' },
+  ],
+  creator: {
+    handle: '@cheapeats',
+    profileUrl: 'https://www.tiktok.com/@cheapeats',
+    videoUrl: 'https://www.tiktok.com/@cheapeats/video/1',
+  },
+  isTrending: false,
+  dietTags: ['vegan'],
+};
+
+it('shows nutrition, ingredients, steps and the creator credit', async () => {
+  setParams({ id: 'lentil-soup' });
+  const api = fakeApi({ getRecipe: jest.fn().mockResolvedValue(recipe) });
+  await renderWithState(<RecipeScreen />, { api });
+  expect(await screen.findByText('Hearty lentil soup')).toBeTruthy();
+  expect(api.getRecipe).toHaveBeenCalledWith('lentil-soup');
+  expect(screen.getByText('Dry lentils, 1 lb')).toBeTruthy();
+  expect(screen.getByText('Simmer 30 minutes.')).toBeTruthy();
+  expect(screen.getByText('Vegan')).toBeTruthy();
+  expect(screen.getByText('Recipe by @cheapeats')).toBeTruthy();
+  expect(screen.getByText('300')).toBeTruthy();
+});
+
+it('says how much one serving is', async () => {
+  setParams({ id: 'lentil-soup' });
+  const api = fakeApi({ getRecipe: jest.fn().mockResolvedValue(recipe) });
+  await renderWithState(<RecipeScreen />, { api });
+  expect(await screen.findByText('Your serving: 1 1/2 cups · 300 cal')).toBeTruthy();
+  expect(screen.getByText(/Everyone eats one serving. This recipe makes 6/)).toBeTruthy();
+});
+
+it('shows an error when the recipe cannot load', async () => {
+  setParams({ id: 'nope' });
+  const api = fakeApi({ getRecipe: jest.fn().mockRejectedValue(new Error('Recipe not found')) });
+  await renderWithState(<RecipeScreen />, { api });
+  expect(await screen.findByText('Recipe not found')).toBeTruthy();
+});

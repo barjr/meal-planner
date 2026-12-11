@@ -10,7 +10,7 @@ const count = (meal: string, tag?: string) =>
       (!tag || recipeDietTags(r, products).includes(tag as (typeof DIET_TAGS)[number])),
   ).length;
 
-console.info('| Diet | Breakfast | Lunch | Dinner |\n| --- | --- | --- | --- |');
+console.info('| Diet | Breakfast | Lunch | Dinner | Snack |\n| --- | --- | --- | --- | --- |');
 console.info(`| (none) | ${MEAL_TYPES.map((m) => count(m)).join(' | ')} |`);
 for (const tag of DIET_TAGS)
   console.info(`| ${tag} | ${MEAL_TYPES.map((m) => count(m, tag)).join(' | ')} |`);

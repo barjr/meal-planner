@@ -1,6 +1,6 @@
 import { DIET_TAGS, MEAL_TYPES, recipeDietTags, type Product } from '@meal-planner/core';
 import { seedProducts, seedSubstitutes } from '../src/seed-data/products';
-import { seedRecipes } from '../src/seed-data/recipes';
+import { seedRecipes, servingSizes } from '../src/seed-data';
 
 const products = new Map<string, Product>(seedProducts.map((p) => [p.id, p]));
 
@@ -41,12 +41,22 @@ describe('seed recipes', () => {
     expect(new Set(seedRecipes.map((r) => r.id)).size).toBe(seedRecipes.length);
   });
 
+  it('says what one serving of every recipe looks like', () => {
+    for (const r of seedRecipes)
+      expect({ id: r.id, size: r.servingSize }).toEqual({
+        id: r.id,
+        size: expect.stringMatching(/\S/),
+      });
+    expect(Object.keys(servingSizes).sort()).toEqual(seedRecipes.map((r) => r.id).sort());
+  });
+
   it('covers every meal type with enough variety for a week', () => {
     const count = (t: string) => seedRecipes.filter((r) => r.mealType === t).length;
     expect(count('breakfast')).toBeGreaterThanOrEqual(15);
     expect(count('lunch')).toBeGreaterThanOrEqual(20);
     // Seven distinct dinners are required; 25 leaves room for diets and swaps.
     expect(count('dinner')).toBeGreaterThanOrEqual(25);
+    expect(count('snack')).toBeGreaterThanOrEqual(8);
   });
 
   it.each(seedRecipes.map((r) => [r.id, r] as const))(

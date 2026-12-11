@@ -57,6 +57,11 @@ describeDb('API (integration)', () => {
     await pool?.end();
   });
 
+  it('allows cross-origin reads for the Expo web preview', async () => {
+    const res = await request(app).options('/plans').expect(204);
+    expect(res.headers['access-control-allow-origin']).toBe('*');
+  });
+
   it('reports health and Kroger mode', async () => {
     const res = await request(app).get('/health').expect(200);
     expect(res.body).toEqual({ ok: true, krogerMode: 'mock' });
@@ -107,9 +112,15 @@ describeDb('API (integration)', () => {
     it('returns a full recipe with ordered ingredients', async () => {
       const res = await request(app).get('/recipes/lentil-soup').expect(200);
       const seeded = seedRecipes.find((r) => r.id === 'lentil-soup')!;
-      expect(res.body.recipe.ingredients).toEqual(seeded.ingredients);
+      expect(
+        res.body.recipe.ingredients.map(({ name: _name, ...rest }: { name: string }) => rest),
+      ).toEqual(seeded.ingredients);
+      expect(res.body.recipe.ingredients[0].name).toBe(
+        seedProducts.find((p) => p.id === 'lentils-dry')!.name,
+      );
       expect(res.body.recipe.steps).toEqual(seeded.steps);
       expect(res.body.recipe.dietTags).toContain('vegan');
+      expect(res.body.recipe.servingSize).toBe('1 1/2 cups');
     });
 
     it('404s on an unknown recipe', async () => {
@@ -219,7 +230,7 @@ describeDb('API (integration)', () => {
     it('plans a week within budget with a grouped shopping list', async () => {
       const res = await request(app).post('/plans').send(household).expect(200);
       const { plan, selection } = res.body;
-      expect(plan.meals).toHaveLength(21);
+      expect(plan.meals).toHaveLength(28);
       expect(plan.withinBudget).toBe(true);
       expect(plan.costCents).toBeLessThanOrEqual(15000);
       expect(plan.pricesAsOf).toEqual(expect.any(String));
@@ -228,6 +239,20 @@ describeDb('API (integration)', () => {
         .reduce((sum: number, l: { lineTotalCents: number }) => sum + l.lineTotalCents, 0);
       expect(sectionTotal).toBe(plan.costCents);
       expect(new Set(selection.dinner).size).toBe(7);
+      // Snacks: whole servings per person, summed for the day.
+      const snacks = plan.members.reduce(
+        (n: number, m: { snacksPerDay: number }) => n + m.snacksPerDay,
+        0,
+      );
+      for (const m of plan.meals.filter((x: { meal: string }) => x.meal === 'snack')) {
+        expect(m.servings).toBe(snacks);
+      }
+      // Everyone eats one serving; each meal says what a serving is and its calories.
+      for (const m of plan.meals.filter((x: { meal: string }) => x.meal !== 'snack')) {
+        expect(m.servings).toBe(2);
+        expect(m.servingSize).toEqual(expect.any(String));
+        expect(m.calories).toBe(m.caloriesPerServing * 2);
+      }
       // Alex is vegetarian, so no meat anywhere.
       const recipes = await request(app).get('/recipes?diets=vegetarian');
       const vegetarian = new Set(recipes.body.recipes.map((r: { id: string }) => r.id));
@@ -242,7 +267,6 @@ describeDb('API (integration)', () => {
         .send({
           ...household,
           selection: body.selection,
-          portionScale: body.plan.portionScale,
           slot: { day: 0, meal: 'dinner' },
         })
         .expect(200);
@@ -250,7 +274,7 @@ describeDb('API (integration)', () => {
       edited.dinner[0] = alternative.recipeId;
       const ev = await request(app)
         .post('/plans/evaluate')
-        .send({ ...household, selection: edited, portionScale: body.plan.portionScale })
+        .send({ ...household, selection: edited })
         .expect(200);
       expect(ev.body.plan.budgetLeftCents).toBe(alternative.budgetLeftCents);
     });
@@ -263,7 +287,6 @@ describeDb('API (integration)', () => {
         .send({
           ...tight,
           selection: body.selection,
-          portionScale: body.plan.portionScale,
           slot: { day: 1, meal: 'dinner' },
         })
         .expect(200);

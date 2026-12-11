@@ -1,0 +1,116 @@
+import type { DietTag, MealType, StoreSection, UnitPrice } from '@meal-planner/core';
+
+/** Response shapes of the meal planner API. Kept in one place so screens stay simple. */
+
+export interface Store {
+  locationId: string;
+  name: string;
+  chain: string;
+  address: { line1: string; city: string; state: string; zipCode: string };
+}
+
+export interface Member {
+  name: string;
+  dailyCalories: number;
+  restrictions: DietTag[];
+}
+
+export interface Selection {
+  breakfast: string[];
+  lunch: Array<string | null>;
+  dinner: string[];
+  snack: string[];
+}
+
+export interface Meal {
+  day: number;
+  meal: MealType;
+  recipeId: string;
+  name: string;
+  isLeftover: boolean;
+  /** Servings cooked: one per person. */
+  servings: number;
+  /** Calories for everyone at this meal. */
+  calories: number;
+  caloriesPerServing: number;
+  /** What one serving looks like, e.g. "1 1/2 cups" or "2 tacos". */
+  servingSize: string | null;
+}
+
+export interface ShoppingLine {
+  productId: string;
+  name: string;
+  section: StoreSection;
+  quantityUsed: number;
+  packages: number;
+  /** Price of one package. */
+  unitPriceCents: number | null;
+  /** Shelf-tag price per ounce, fluid ounce or item. */
+  pricePerUnit: UnitPrice | null;
+  lineTotalCents: number | null;
+  isStaple: boolean;
+  usedBy: string[];
+}
+
+export interface Plan {
+  costCents: number;
+  budgetCents: number;
+  budgetLeftCents: number;
+  withinBudget: boolean;
+  caloriesPlanned: number;
+  calorieTarget: number;
+  members: Array<{
+    name: string;
+    /** Whole snack servings this person eats each day. */
+    snacksPerDay: number;
+    plannedCalories: number;
+    targetCalories: number;
+  }>;
+  wasteCents: number;
+  meals: Meal[];
+  shoppingList: {
+    totalCents: number;
+    sections: Array<{ section: StoreSection; lines: ShoppingLine[] }>;
+  };
+  pricesAsOf: string | null;
+  pricesStale: boolean;
+}
+
+export interface PlanResponse {
+  selection: Selection;
+  plan: Plan;
+  warnings?: string[];
+}
+
+export interface SwapOption {
+  recipeId: string;
+  name: string;
+  costCents: number;
+  budgetLeftCents: number;
+  overBudget: boolean;
+  caloriesPlanned: number;
+  scoreDelta: number;
+  isCurrent: boolean;
+}
+
+export interface Recipe {
+  id: string;
+  name: string;
+  mealType: MealType;
+  servings: number;
+  servingSize?: string;
+  nutrition: { calories: number; proteinG: number; carbsG: number; fatG: number };
+  prepMinutes: number;
+  steps: string[];
+  ingredients: Array<{ productId: string; name: string; quantity: number; display: string }>;
+  creator: { handle: string; profileUrl: string; videoUrl: string } | null;
+  isTrending: boolean;
+  dietTags: DietTag[];
+}
+
+export interface PlanRequest {
+  locationId: string;
+  budgetCents: number;
+  members: Member[];
+  ownedStaples: string[];
+}

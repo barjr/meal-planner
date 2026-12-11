@@ -89,7 +89,16 @@ function metrics(results: PlanResult[], scenarios: Scenario[]) {
     withinBudget: ok.length / results.length,
     underBudget: mean(ok.map((r) => r.evaluation.budgetLeftCents / r.evaluation.budgetCents)),
     calorieAccuracy: mean(results.map((r) => 1 - r.evaluation.calorieError)),
-    fullPortions: mean(ok.map((r) => (r.evaluation.portionScale === 1 ? 1 : 0))),
+    coverage: mean(results.map((r) => r.evaluation.caloriesPlanned / r.evaluation.calorieTarget)),
+    everyoneWithin15: mean(
+      results.map((r) =>
+        r.evaluation.members.every(
+          (m) => Math.abs(m.plannedCalories / m.targetCalories - 1) <= 0.15,
+        )
+          ? 1
+          : 0,
+      ),
+    ),
     waste: mean(results.map((r) => r.evaluation.wasteCents / r.evaluation.costCents)),
     distinctLunches: mean(
       results.map(
@@ -175,8 +184,9 @@ async function main() {
     lines.push(
       `| Average calorie accuracy | ${pct(g.calorieAccuracy)} | ${pct(f.calorieAccuracy)} |`,
     );
+    lines.push(`| Calories planned, share of target | ${pct(g.coverage)} | ${pct(f.coverage)} |`);
     lines.push(
-      `| Full portions (plans within budget) | ${pct(g.fullPortions)} | ${pct(f.fullPortions)} |`,
+      `| Plans within 15% of every person's target | ${pct(g.everyoneWithin15)} | ${pct(f.everyoneWithin15)} |`,
     );
     lines.push(`| Perishable waste, share of spend | ${pct(g.waste)} | ${pct(f.waste)} |`);
     lines.push(
@@ -200,9 +210,9 @@ async function main() {
   lines.push(
     '## How to read this',
     '',
-    '- **Calorie accuracy** is 1 − |planned − target| / target, summed over people. Portions are sized',
-    '  per person, so it drops below 100% mainly when the budget forces smaller portions or a target',
-    '  falls outside the 0.75–2 serving range.',
+    '- **Calorie accuracy** is 1 − |planned − target| / target, summed over people. Everyone eats',
+    '  exactly one serving of breakfast, lunch and dinner, plus 0–3 whole snack servings a day sized',
+    '  to their own target. Children whose target is below what three meals provide land over it.',
     '- **Under budget** is (budget − cost) / budget. The planner trades leftover budget for variety and',
     '  less waste, so a high number is not the goal on its own.',
     '- **Waste** counts only perishable food left in opened packages; leftover rice or canned goods',

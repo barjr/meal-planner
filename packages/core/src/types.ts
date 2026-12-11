@@ -8,7 +8,7 @@ export type Cents = number;
 /** Base unit a product is measured in. Recipe quantities use the same unit as their product. */
 export type Unit = 'g' | 'ml' | 'each';
 
-export const MEAL_TYPES = ['breakfast', 'lunch', 'dinner'] as const;
+export const MEAL_TYPES = ['breakfast', 'lunch', 'dinner', 'snack'] as const;
 export type MealType = (typeof MEAL_TYPES)[number];
 
 export const STORE_SECTIONS = [
@@ -90,6 +90,8 @@ export interface Recipe {
   name: string;
   mealType: MealType;
   servings: number;
+  /** What one serving looks like in plain words, e.g. "1 1/2 cups" or "2 tacos". */
+  servingSize?: string;
   /** Nutrition per single serving. */
   nutrition: Nutrition;
   prepMinutes: number;

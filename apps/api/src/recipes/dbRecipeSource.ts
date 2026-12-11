@@ -14,6 +14,7 @@ interface RecipeRow {
   name: string;
   meal_type: MealType;
   servings: number;
+  serving_size: string | null;
   calories: number;
   protein_g: number;
   carbs_g: number;
@@ -45,6 +46,7 @@ export class DbRecipeSource implements RecipeSource {
       name: r.name,
       mealType: r.mealType,
       servings: r.servings,
+      servingSize: r.servingSize ?? null,
       calories: r.nutrition.calories,
       prepMinutes: r.prepMinutes,
       dietTags: r.dietTags,
@@ -102,6 +104,7 @@ function rowToRecipe(r: RecipeRow): Recipe {
     name: r.name,
     mealType: r.meal_type,
     servings: r.servings,
+    ...(r.serving_size ? { servingSize: r.serving_size } : {}),
     nutrition: { calories: r.calories, proteinG: r.protein_g, carbsG: r.carbs_g, fatG: r.fat_g },
     prepMinutes: r.prep_minutes,
     steps: r.steps,

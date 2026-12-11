@@ -57,14 +57,16 @@ export async function seed(
     for (const r of data.recipes) {
       await client.query(
         `INSERT INTO recipes (id, name, meal_type, servings, calories, protein_g, carbs_g, fat_g, prep_minutes,
-                              steps, creator_handle, creator_profile_url, creator_video_url, is_trending)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+                              steps, creator_handle, creator_profile_url, creator_video_url, is_trending,
+                              serving_size)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
          ON CONFLICT (id) DO UPDATE SET
            name = EXCLUDED.name, meal_type = EXCLUDED.meal_type, servings = EXCLUDED.servings,
            calories = EXCLUDED.calories, protein_g = EXCLUDED.protein_g, carbs_g = EXCLUDED.carbs_g,
            fat_g = EXCLUDED.fat_g, prep_minutes = EXCLUDED.prep_minutes, steps = EXCLUDED.steps,
            creator_handle = EXCLUDED.creator_handle, creator_profile_url = EXCLUDED.creator_profile_url,
-           creator_video_url = EXCLUDED.creator_video_url, is_trending = EXCLUDED.is_trending`,
+           creator_video_url = EXCLUDED.creator_video_url, is_trending = EXCLUDED.is_trending,
+           serving_size = EXCLUDED.serving_size`,
         [
           r.id,
           r.name,
@@ -80,6 +82,7 @@ export async function seed(
           r.creator?.profileUrl ?? null,
           r.creator?.videoUrl ?? null,
           r.isTrending,
+          r.servingSize ?? null,
         ],
       );
       await client.query('DELETE FROM recipe_ingredients WHERE recipe_id = $1', [r.id]);

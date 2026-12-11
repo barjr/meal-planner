@@ -6,6 +6,7 @@ import {
   packagesNeeded,
 } from '../src/cost';
 import type { Product } from '../src/types';
+import { pricePerUnit } from '../src/unitPrice';
 
 function product(p: Partial<Product> & Pick<Product, 'id' | 'packageSize'>): Product {
   return {
@@ -100,6 +101,16 @@ describe('buildShoppingList', () => {
     const spinach = list.lines.find((l) => l.productId === 'spinach')!;
     expect(spinach.quantityUsed).toBe(160);
     expect(spinach.packages).toBe(2);
+  });
+
+  it('gives each line a shelf-tag price per unit', () => {
+    const list = buildShoppingList([{ recipe: saladA, servings: 4 }], products, prices);
+    const spinach = list.lines.find((l) => l.productId === 'spinach')!;
+    const product = products.get('spinach')!;
+    expect(spinach.pricePerUnit).not.toBeNull();
+    expect(spinach.pricePerUnit).toEqual(
+      pricePerUnit(spinach.unitPriceCents, product.packageSize, product.unit),
+    );
   });
 
   it('buys each pantry staple once no matter how much is used', () => {

@@ -12,6 +12,8 @@ export interface RecipeSummary {
   name: string;
   mealType: MealType;
   servings: number;
+  /** What one serving looks like, e.g. "1 1/2 cups". */
+  servingSize: string | null;
   calories: number;
   prepMinutes: number;
   dietTags: DietTag[];

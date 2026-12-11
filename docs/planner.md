@@ -1,21 +1,21 @@
 # How the planner works
 
 The planner (`packages/core/src/planner`) picks 21 recipes for a week (breakfast,
-lunch and dinner for seven days) and decides how big everyone's portions are. It is
+lunch and dinner for seven days). Everyone eats exactly one serving of each meal. It is
 pure TypeScript with no I/O, so it runs the same on the server and in tests.
 
 ## The problem
 
-|                              | Treated as      | How                                                                                                                                                                          |
-| ---------------------------- | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Weekly budget                | Hard constraint | Over-budget plans get 1,000 points per dollar over, so any plan within budget beats any plan over it. If full portions don't fit, portions shrink before the plan goes over. |
-| Calorie targets              | Target          | Each person's portion is sized so their week of meals hits 90% of their daily calories × 7. Error is penalised at 3 points per percentage point.                             |
-| Dietary restrictions         | Hard constraint | A recipe is only eligible if it suits every member. Diet tags come from ingredient allergens.                                                                                |
-| No repeated dinners          | Hard constraint | Unless a diet leaves fewer than seven dinners; then repeats are allowed with a large penalty and a warning.                                                                  |
-| Ingredient overlap and waste | Preference      | Perishable food left in opened packages costs 1 point per dollar. Sharing a bag of spinach between two recipes lowers waste and cost.                                        |
-| Variety                      | Preference      | 1.5 points per repeated breakfast, 2 per repeated lunch.                                                                                                                     |
-| Leftover lunches             | Option          | A lunch can be the previous night's dinner, cooked as a double batch. 0.5 points each, so leftovers are used when they save money or waste.                                  |
-| Spending less                | Tie-breaker     | 0.2 points per percentage point of the budget spent.                                                                                                                         |
+|                              | Treated as      | How                                                                                                                                                                                      |
+| ---------------------------- | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Weekly budget                | Hard constraint | Over-budget plans get 1,000 points per dollar over, so any plan within budget beats any plan over it.                                                                                    |
+| Calorie targets              | Target          | Everyone eats one serving of each meal plus 0–3 whole snack servings a day, sized to their own target of 90% of daily calories × 7. Error is penalised at 3 points per percentage point. |
+| Dietary restrictions         | Hard constraint | A recipe is only eligible if it suits every member. Diet tags come from ingredient allergens.                                                                                            |
+| No repeated dinners          | Hard constraint | Unless a diet leaves fewer than seven dinners; then repeats are allowed with a large penalty and a warning.                                                                              |
+| Ingredient overlap and waste | Preference      | Perishable food left in opened packages costs 1 point per dollar. Sharing a bag of spinach between two recipes lowers waste and cost.                                                    |
+| Variety                      | Preference      | 1.5 points per repeated breakfast, 2 per repeated lunch, 0.5 per repeated snack.                                                                                                         |
+| Leftover lunches             | Option          | A lunch can be the previous night's dinner, cooked as a double batch. 0.5 points each, so leftovers are used when they save money or waste.                                              |
+| Spending less                | Tie-breaker     | 0.2 points per percentage point of the budget spent.                                                                                                                                     |
 
 All of this is one score (lower is better), computed by `evaluate()`. The weights live
 in `DEFAULT_OPTIONS` and can be overridden per call.
@@ -27,17 +27,22 @@ to whole packages, which is what makes overlap pay off. Pantry staples are bough
 however much is used, and staples the household already owns cost nothing. Prices are
 integer cents.
 
-## Portions
+## Servings and snacks
 
-For each person, `portion = target calories ÷ calories in the week's recipes (per
-serving)`, clamped to 0.75–2 servings per meal. A meal is cooked for the sum of
-everyone's portions, so a child eating 0.7 servings costs less than an adult eating
-1.3. If the full-portion plan is over budget, all portions are scaled down together
-(binary search, never below 60%) until it fits, and the plan says so.
+Everyone eats exactly one serving of breakfast, lunch and dinner, and each is cooked
+for the number of people (twice that for a dinner that becomes the next day's lunch).
+Portions are never scaled.
 
-When the user edits a plan or browses swaps, portions stay at the scale the planner
-chose. A pricier swap then shows up as over budget, flagged, instead of quietly
-shrinking everyone's dinner.
+One serving of each meal gives about 1,400 calories a day, which is short for most
+adults, and the same for everyone. So each day also has a snack recipe (apple with
+peanut butter, hummus and carrots, hard-boiled eggs and so on), and each person eats a
+**whole number of snack servings a day, from 0 to 3**, chosen to bring them closest to
+their own target. A 2,600-calorie adult might get 3 snacks while a child gets none. The
+snack is made in the total number of servings for the day.
+
+If snacks push the plan over budget, they're dropped one at a time from whoever has
+the most, because the budget is the hard constraint. A person still more than 15% off
+target gets a warning such as "Meals and snacks cover 82% of Sam's calorie target."
 
 ## Search
 
@@ -59,12 +64,13 @@ Evaluations are capped at 25,000 per plan; a plan typically takes 0.15–0.9 s.
 ## Trade-offs
 
 - **Heuristic, not optimal.** An integer program could prove optimality but would need
-  a solver dependency and is awkward with whole-package rounding and portion scaling.
+  a solver dependency and is awkward with whole-package rounding.
   The heuristic is fast, explainable and good enough, and the benchmark measures it.
 - **One meal for everyone.** Shared meals must suit every restriction, which keeps
   cooking realistic but shrinks the recipe pool for mixed-diet households.
-- **Portion scaling makes calorie accuracy easy when money allows.** Accuracy is mostly
-  a measure of how often the budget forces smaller portions.
+- **One serving each is simple to follow but limits calorie accuracy.** The recipes
+  give about 1,400–1,600 calories a day at one serving each, so most targets are
+  undershot even with plenty of budget. See docs/planner-results.md.
 - **Weights are judgement calls.** They were tuned by running the benchmark, for example
   raising the breakfast repeat penalty from 0.75 to 1.5 took plans from 1.9 to 3.2
   different breakfasts a week for a small rise in spend.

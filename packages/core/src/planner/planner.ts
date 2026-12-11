@@ -1,7 +1,7 @@
 import { suitsHousehold, type DietTag } from '../diet';
 import type { MealType, Recipe } from '../types';
 import { MEAL_TYPES } from '../types';
-import { evaluate, MIN_PORTION_SCALE, type PlanContext } from './evaluate';
+import { evaluate, type PlanContext } from './evaluate';
 import { createRandom, shuffle } from './random';
 import {
   DAYS,
@@ -18,8 +18,7 @@ import {
 
 export const DEFAULT_OPTIONS: PlannerOptions = {
   calorieCoverage: 0.9,
-  minPortion: 0.75,
-  maxPortion: 2,
+  maxSnacksPerDay: 3,
   allowLeftoverLunches: true,
   seed: 1,
   greedyOnly: false,
@@ -34,6 +33,7 @@ export const DEFAULT_OPTIONS: PlannerOptions = {
     lunchRepeat: 2,
     dinnerRepeat: 25,
     leftoverLunch: 0.5,
+    snackRepeat: 0.5,
   },
 };
 
@@ -60,7 +60,7 @@ function prepare(input: PlannerInput): Prepared {
 
   const restrictions = [...new Set(input.members.flatMap((m) => m.restrictions))] as DietTag[];
   const excluded: ExcludedRecipe[] = [];
-  const byMeal: Record<MealType, Recipe[]> = { breakfast: [], lunch: [], dinner: [] };
+  const byMeal: Record<MealType, Recipe[]> = { breakfast: [], lunch: [], dinner: [], snack: [] };
   for (const recipe of input.recipes) {
     if (!suitsHousehold(recipe, input.products, restrictions)) {
       excluded.push({ recipeId: recipe.id, reason: 'diet' });
@@ -126,6 +126,7 @@ function withSlot(sel: Selection, slot: SlotRef, id: string | null): Selection {
     breakfast: [...sel.breakfast],
     lunch: [...sel.lunch],
     dinner: [...sel.dinner],
+    snack: [...sel.snack],
   };
   if (slot.meal === 'lunch') next.lunch[slot.day] = id;
   else next[slot.meal][slot.day] = id!;
@@ -147,25 +148,15 @@ const ALL_SLOTS: SlotRef[] = Array.from({ length: DAYS }, (_, day) =>
 
 /**
  * Greedy construction. Fills dinners first (the tightest constraint), then lunches,
- * then breakfasts. Each slot gets the recipe with the lowest marginal cost per
+ * breakfasts and snacks. Each slot gets the recipe with the lowest marginal cost per
  * calorie given what's already planned, so ingredients already being bought make
  * recipes that share them look cheap. Penalties discourage repeats.
  */
 function greedy(p: Prepared): Selection {
   const { ctx } = p;
   const w = ctx.options.weights;
-  // Rough servings per meal, from targets and the typical calories of each meal type.
-  const median = (xs: number[]) => xs.sort((a, b) => a - b)[Math.floor(xs.length / 2)]!;
-  const typicalDay = MEAL_TYPES.reduce(
-    (sum, m) => sum + median(p.byMeal[m].map((r) => r.nutrition.calories)),
-    0,
-  );
-  const servings = ctx.targets.reduce(
-    (sum, t) =>
-      sum +
-      Math.min(ctx.options.maxPortion, Math.max(ctx.options.minPortion, t / (typicalDay * DAYS))),
-    0,
-  );
+  // Everyone eats one serving, so each meal is cooked for the whole household.
+  const servings = ctx.members.length;
 
   const used = new Map<string, number>();
   const costOf = (extra: Map<string, number>) => {
@@ -198,10 +189,11 @@ function greedy(p: Prepared): Selection {
     breakfast: Array(DAYS).fill(''),
     lunch: Array(DAYS).fill(''),
     dinner: Array(DAYS).fill(''),
+    snack: Array(DAYS).fill(''),
   };
   const recipeOf = (id: string) => ctx.recipes.get(id)!;
 
-  for (const meal of ['dinner', 'lunch', 'breakfast'] as const) {
+  for (const meal of ['dinner', 'lunch', 'breakfast', 'snack'] as const) {
     for (let day = 0; day < DAYS; day++) {
       const slot = { day, meal };
       let bestId: string | null | undefined;
@@ -215,12 +207,12 @@ function greedy(p: Prepared): Selection {
         } else {
           const recipe = recipeOf(id);
           const repeats = (sel[meal] as Array<string | null>).filter((x) => x === id).length;
-          const repeatWeight =
-            meal === 'breakfast'
-              ? w.breakfastRepeat
-              : meal === 'lunch'
-                ? w.lunchRepeat
-                : w.dinnerRepeat;
+          const repeatWeight = {
+            breakfast: w.breakfastRepeat,
+            lunch: w.lunchRepeat,
+            dinner: w.dinnerRepeat,
+            snack: w.snackRepeat,
+          }[meal];
           score =
             marginal(recipe, 1) / 100 / (recipe.nutrition.calories / 500) + repeats * repeatWeight;
         }
@@ -281,10 +273,10 @@ function localSearch(
       if (counter.evaluations >= p.ctx.options.maxEvaluations) break;
     }
 
-    // Block moves: replace every occurrence of one breakfast or lunch with another.
+    // Block moves: replace every occurrence of one breakfast, lunch or snack with another.
     // Single-slot moves can't drop a product whose package several meals share, so
     // on tight budgets they stall; consolidating a recipe can free whole packages.
-    for (const meal of ['breakfast', 'lunch'] as const) {
+    for (const meal of ['breakfast', 'lunch', 'snack'] as const) {
       const ids = sel[meal] as Array<string | null>;
       for (const from of new Set(ids.filter((x): x is string => x !== null))) {
         let bestSel: Selection | null = null;
@@ -324,9 +316,9 @@ function perturb(p: Prepared, sel: Selection, random: () => number, changes = 3)
 }
 
 /**
- * Plan a week of meals. Budget is a hard constraint (heavily penalised, and portions
- * shrink before a plan goes over), calories are a target, and waste, variety and
- * leftovers are preferences. See docs/planner.md for the approach and trade-offs.
+ * Plan a week of meals. Everyone eats one serving of each meal. Budget is a hard
+ * constraint (heavily penalised), calories are a target met by choosing recipes, and
+ * waste, variety and leftovers are preferences. See docs/planner.md for the approach and trade-offs.
  */
 export function planWeek(input: PlannerInput): PlanResult {
   const started = Date.now();
@@ -360,12 +352,16 @@ export function planWeek(input: PlannerInput): PlanResult {
   const warnings = [...p.warnings];
   if (!evaluation.withinBudget) {
     warnings.push(
-      `The cheapest plan found is $${(-evaluation.budgetLeftCents / 100).toFixed(2)} over budget even with smaller portions.`,
+      `The cheapest plan found is $${(-evaluation.budgetLeftCents / 100).toFixed(2)} over budget.`,
     );
-  } else if (evaluation.portionScale < 1) {
-    warnings.push(
-      `To stay within budget, portions are ${Math.round((1 - evaluation.portionScale) * 100)}% smaller than the calorie targets call for.`,
-    );
+  }
+  for (const m of evaluation.members) {
+    const share = m.plannedCalories / m.targetCalories;
+    if (share < 0.85 || share > 1.15) {
+      warnings.push(
+        `Meals and snacks cover ${Math.round(share * 100)}% of ${m.name}'s calorie target.`,
+      );
+    }
   }
 
   return {
@@ -383,50 +379,35 @@ export function planWeek(input: PlannerInput): PlanResult {
 }
 
 /**
- * Score an existing selection, for example after the user has made swaps. Portions
- * stay at `portionScale` (the scale planWeek chose, 1 for full portions), so an
- * expensive swap shows up as over budget instead of shrinking portions.
+ * Score an existing selection, for example after the user has made swaps. An
+ * expensive swap shows up as over budget.
  */
-export function evaluatePlan(
-  input: PlannerInput,
-  selection: Selection,
-  portionScale = 1,
-): PlanEvaluation {
+export function evaluatePlan(input: PlannerInput, selection: Selection): PlanEvaluation {
   const p = prepare(input);
   validateSelection(p, selection);
-  return evaluate(p.ctx, selection, true, checkScale(portionScale));
-}
-
-function checkScale(scale: number): number {
-  if (!(scale >= MIN_PORTION_SCALE && scale <= 1)) {
-    throw new PlannerError(`portionScale must be between ${MIN_PORTION_SCALE} and 1.`);
-  }
-  return scale;
+  return evaluate(p.ctx, selection, true);
 }
 
 /**
  * Every recipe that could fill a slot, with the plan's cost, budget left and
- * calories if it were chosen, at the plan's current portion scale. Over-budget
+ * calories if it were chosen. Over-budget
  * options are flagged, not hidden.
  */
 export function swapOptions(
   input: PlannerInput,
   selection: Selection,
   slot: SlotRef,
-  portionScale = 1,
 ): SwapOption[] {
   const p = prepare(input);
   validateSelection(p, selection);
-  const scale = checkScale(portionScale);
-  const base = evaluate(p.ctx, selection, false, scale);
+  const base = evaluate(p.ctx, selection, false);
   const current =
     slot.meal === 'lunch' ? selection.lunch[slot.day] : selection[slot.meal][slot.day];
 
   return candidatesFor(p, slot)
     .filter((id) => id !== null)
     .map((id) => {
-      const ev =
-        id === current ? base : evaluate(p.ctx, withSlot(selection, slot, id), false, scale);
+      const ev = id === current ? base : evaluate(p.ctx, withSlot(selection, slot, id), false);
       return {
         recipeId: id,
         name: p.ctx.recipes.get(id)!.name,

@@ -1,3 +1,4 @@
+import { pricePerUnit, type Unit } from '@meal-planner/core';
 import type { KrogerCatalogItem, KrogerClient, KrogerQuote, KrogerStore } from './types';
 
 export interface MockProduct {
@@ -5,6 +6,8 @@ export interface MockProduct {
   krogerProductId: string | null;
   name: string;
   mockPriceCents: number;
+  packageSize?: number;
+  unit?: Unit;
 }
 
 /**
@@ -79,21 +82,23 @@ export class MockKrogerClient implements KrogerClient {
     });
   }
 
-  async searchProducts(
-    term: string,
-    _locationId?: string,
-    limit = 5,
-  ): Promise<KrogerCatalogItem[]> {
+  async searchProducts(term: string, locationId?: string, limit = 5): Promise<KrogerCatalogItem[]> {
     this.calls.push({ method: 'searchProducts', args: [term, limit] });
     const needle = term.toLowerCase();
     return [...new Set(this.byKey.values())]
       .filter((p) => p.name.toLowerCase().includes(needle))
       .slice(0, limit)
-      .map((p) => ({
-        krogerProductId: p.krogerProductId ?? p.id,
-        description: p.name,
-        brand: 'Mock',
-        size: '',
-      }));
+      .map((p) => {
+        const priceCents = locationId ? p.mockPriceCents : null;
+        return {
+          krogerProductId: p.krogerProductId ?? p.id,
+          description: p.name,
+          brand: 'Mock',
+          size: p.packageSize && p.unit ? `${p.packageSize} ${p.unit}` : '',
+          priceCents,
+          pricePerUnit:
+            p.packageSize && p.unit ? pricePerUnit(priceCents, p.packageSize, p.unit) : null,
+        };
+      });
   }
 }
