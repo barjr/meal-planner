@@ -5,7 +5,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { Meal } from '../api/types';
 import { TotalsBar } from '../components/TotalsBar';
 import { Banner, Button, Card } from '../components/ui';
-import { useApp } from '../state/AppState';
+import { isProfileComplete, useApp } from '../state/AppState';
 import { colors, DAY_NAMES, space, text } from '../theme';
 
 const MEAL_LABELS: Record<MealType, string> = {
@@ -54,6 +54,18 @@ export function WeekScreen() {
     }
   }
 
+  if (!isProfileComplete(state.profile)) {
+    return (
+      <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.empty}>
+        <Text style={text.title}>Welcome</Text>
+        <Text style={[text.body, { textAlign: 'center' }]}>
+          Tell us your budget, who's eating and your Kroger store, and we'll plan your week.
+        </Text>
+        <Button label="Set up household" onPress={() => router.navigate('/setup')} />
+      </ScrollView>
+    );
+  }
+
   if (!current) {
     return (
       <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.empty}>
@@ -64,7 +76,6 @@ export function WeekScreen() {
         </Text>
         {error && <Banner tone="danger">{error}</Banner>}
         <Button label="Plan my week" onPress={generate} busy={busy} />
-        <Button label="Edit household" variant="secondary" onPress={() => router.push('/setup')} />
       </ScrollView>
     );
   }
@@ -120,9 +131,7 @@ export function WeekScreen() {
           </Card>
         ))}
 
-        <Button label="Shopping list" onPress={() => router.push('/shopping')} />
         <Button label="Plan a new week" variant="secondary" onPress={generate} busy={busy} />
-        <Button label="Edit household" variant="secondary" onPress={() => router.push('/setup')} />
       </View>
     </ScrollView>
   );

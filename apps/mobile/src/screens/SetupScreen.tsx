@@ -119,7 +119,8 @@ export function SetupScreen() {
       ownedStaples: owned,
     };
     saveProfile(next);
-    router.replace('/week');
+    // Switch to the week tab rather than stacking a new screen.
+    router.navigate('/week');
   }
 
   return (

@@ -1,5 +1,6 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import { WeekScreen } from '../src/screens/WeekScreen';
+import { EMPTY_PROFILE } from '../src/state/AppState';
 import { fakeApi, planResponse, renderWithState } from './fixtures';
 import { router } from './setup';
 
@@ -62,9 +63,20 @@ describe('WeekScreen', () => {
     expect(screen.getByText('Over budget')).toBeTruthy();
   });
 
-  it('goes to the shopping list', async () => {
-    await renderWithState(<WeekScreen />, { state: { plan: planResponse() } });
-    await fireEvent.press(screen.getByRole('button', { name: 'Shopping list' }));
-    await waitFor(() => expect(router.push).toHaveBeenCalledWith('/shopping'));
+  it('sends a new user to the household tab', async () => {
+    await renderWithState(<WeekScreen />, { state: { profile: EMPTY_PROFILE } });
+    await fireEvent.press(screen.getByRole('button', { name: 'Set up household' }));
+    expect(router.navigate).toHaveBeenCalledWith('/setup');
+  });
+
+  it('replaces the plan in place when planning a new week', async () => {
+    const api = fakeApi({
+      createPlan: jest.fn().mockResolvedValue(planResponse({ budgetLeftCents: 2500 })),
+    });
+    await renderWithState(<WeekScreen />, { api, state: { plan: planResponse() } });
+    await fireEvent.press(screen.getByRole('button', { name: 'Plan a new week' }));
+    await waitFor(() => expect(screen.getByTestId('budget-left')).toHaveTextContent('$25.00'));
+    expect(router.push).not.toHaveBeenCalled();
+    expect(router.navigate).not.toHaveBeenCalled();
   });
 });

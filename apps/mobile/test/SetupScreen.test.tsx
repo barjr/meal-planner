@@ -25,7 +25,7 @@ describe('SetupScreen', () => {
     await renderWithState(<SetupScreen />, { state: { profile: EMPTY_PROFILE } });
     await fireEvent.press(screen.getByRole('button', { name: 'Save and plan my week' }));
     expect(screen.getByText(/Choose your Kroger store/)).toBeTruthy();
-    expect(router.replace).not.toHaveBeenCalled();
+    expect(router.navigate).not.toHaveBeenCalled();
   });
 
   it('finds stores by ZIP and lets you pick one', async () => {
@@ -56,7 +56,10 @@ describe('SetupScreen', () => {
     await fireEvent.changeText(screen.getByLabelText('Person 2 daily calories'), '1400');
     await fireEvent.press(screen.getAllByRole('checkbox', { name: 'Vegetarian' })[1]!);
     await fireEvent.press(screen.getByRole('button', { name: 'Save and plan my week' }));
-    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/week'));
+    // Switches to the week tab; never stacks another week screen.
+    await waitFor(() => expect(router.navigate).toHaveBeenCalledWith('/week'));
+    expect(router.push).not.toHaveBeenCalled();
+    expect(router.replace).not.toHaveBeenCalled();
   });
 
   it('removes a person', async () => {
