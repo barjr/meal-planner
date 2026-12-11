@@ -88,13 +88,13 @@ week, 30% of people with a dietary restriction, mock shelf prices; full tables i
 
 |                                  | Greedy only | Greedy + local search |
 | -------------------------------- | ----------- | --------------------- |
-| Plans within budget              | 77.0%       | **90.7%**             |
-| Calorie accuracy                 | 86.7%       | **92.8%**             |
-| Perishable waste, share of spend | 16.6%       | **9.3%**              |
-| Different lunches per week       | 5.1         | **6.1**               |
-| Median planning time             | 1 ms        | 200 ms                |
+| Plans within budget              | 77.3%       | **90.7%**             |
+| Calorie accuracy                 | 86.2%       | **92.6%**             |
+| Perishable waste, share of spend | 17.1%       | **9.6%**              |
+| Different lunches per week       | 5.0         | **6.1**               |
+| Median planning time             | 1 ms        | 120 ms                |
 
-With a moderate budget ($51–67 per person), 97.8% of plans fit the budget with 96.7%
+With a moderate budget ($51–67 per person), 97.8% of plans fit the budget with 96.4%
 calorie accuracy; with $68 or more, 100% fit with 100% accuracy. Plans that fit come
 in 10.6% under budget on average.
 
