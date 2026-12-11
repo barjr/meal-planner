@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react-native';
-import { servingLabel, todayIndex, WeekScreen } from '../src/screens/WeekScreen';
+import { servingLabel, todayIndex, weekDates, WeekScreen } from '../src/screens/WeekScreen';
 import { EMPTY_PROFILE } from '../src/state/AppState';
 import { fakeApi, planResponse, renderWithState, store } from './fixtures';
 import { router } from './setup';
@@ -10,6 +10,11 @@ describe('todayIndex', () => {
     expect(todayIndex(new Date(2026, 11, 14))).toBe(0); // Monday
     expect(todayIndex(new Date(2026, 11, 17))).toBe(3); // Thursday
     expect(todayIndex(new Date(2026, 11, 20))).toBe(6); // Sunday
+  });
+
+  it("lists this week's dates from Monday, across a month end", () => {
+    const dates = weekDates(new Date(2026, 11, 31)); // Thursday
+    expect(dates.map((d) => d.getDate())).toEqual([28, 29, 30, 31, 1, 2, 3]);
   });
 });
 
@@ -59,8 +64,10 @@ describe('WeekScreen', () => {
 
   it("shows only today's meals and snack, with running totals for the week", async () => {
     await renderWithState(<WeekScreen />, { state: { plan: planResponse() } });
-    expect(screen.getByText('Monday')).toBeTruthy();
-    expect(screen.getByRole('tab', { name: 'Show Monday', selected: true })).toBeTruthy();
+    expect(screen.getByText(/^Monday,/)).toBeTruthy();
+    expect(
+      screen.getByRole('tab', { name: /^Show Monday \d+, today$/, selected: true }),
+    ).toBeTruthy();
     expect(screen.getAllByRole('button', { name: /Tap to swap/ })).toHaveLength(4);
     expect(screen.getAllByRole('button', { name: /^Mon / })).toHaveLength(4);
     expect(screen.getByTestId('calories-planned')).toHaveTextContent('25,200');
@@ -105,18 +112,23 @@ describe('WeekScreen', () => {
   it('opens on today and switches days with the day buttons', async () => {
     jest.spyOn(Date.prototype, 'getDay').mockReturnValue(4); // Thursday
     await renderWithState(<WeekScreen />, { state: { plan: planResponse() } });
-    expect(screen.getByText('Thursday')).toBeTruthy();
+    expect(screen.getByText(/^Thursday,/)).toBeTruthy();
+    expect(screen.getByText('Today')).toBeTruthy();
+    // Today stays marked after picking another day.
+    expect(screen.getByRole('tab', { name: /Thursday \d+, today$/ })).toBeTruthy();
     expect(screen.getAllByRole('button', { name: /^Thu / })).toHaveLength(4);
-    await fireEvent.press(screen.getByRole('tab', { name: 'Show Saturday' }));
-    expect(screen.getByText('Saturday')).toBeTruthy();
-    expect(screen.queryByText('Thursday')).toBeNull();
+    await fireEvent.press(screen.getByRole('tab', { name: /^Show Saturday / }));
+    expect(screen.getByText(/^Saturday,/)).toBeTruthy();
+    expect(screen.queryByText(/^Thursday,/)).toBeNull();
+    expect(screen.queryByText('Today')).toBeNull();
+    expect(screen.getByRole('tab', { name: /Thursday \d+, today$/ })).toBeTruthy();
     expect(screen.getAllByRole('button', { name: /^Sat / })).toHaveLength(4);
     expect(screen.queryAllByRole('button', { name: /^Thu / })).toHaveLength(0);
   });
 
   it('marks leftover lunches', async () => {
     await renderWithState(<WeekScreen />, { state: { plan: planResponse() } });
-    await fireEvent.press(screen.getByRole('tab', { name: 'Show Tuesday' }));
+    await fireEvent.press(screen.getByRole('tab', { name: /^Show Tuesday / }));
     expect(
       screen.getByRole('button', { name: 'Tue lunch: Dinner 0, leftovers. Tap to swap.' }),
     ).toBeTruthy();
@@ -124,7 +136,7 @@ describe('WeekScreen', () => {
 
   it('opens the swap screen for a meal', async () => {
     await renderWithState(<WeekScreen />, { state: { plan: planResponse() } });
-    await fireEvent.press(screen.getByRole('tab', { name: 'Show Wednesday' }));
+    await fireEvent.press(screen.getByRole('tab', { name: /^Show Wednesday / }));
     await fireEvent.press(screen.getByRole('button', { name: /^Wed dinner/ }));
     expect(router.push).toHaveBeenCalledWith('/swap/2/dinner');
   });
