@@ -1,6 +1,6 @@
 import { DIET_TAGS, MEAL_TYPES, recipeDietTags, type Product } from '@meal-planner/core';
 import { seedProducts, seedSubstitutes } from '../src/seed-data/products';
-import { seedRecipes, servingSizes } from '../src/seed-data';
+import { curatedCredits, seedRecipes, servingSizes, withCredits } from '../src/seed-data';
 
 const products = new Map<string, Product>(seedProducts.map((p) => [p.id, p]));
 
@@ -87,6 +87,42 @@ describe('seed recipes', () => {
       expect(r.creator!.profileUrl).toMatch(/^https:\/\/www\.tiktok\.com\/@/);
       expect(r.creator!.videoUrl).toMatch(/^https:\/\/www\.tiktok\.com\/@[\w.]+\/video\/\d+/);
     }
+  });
+
+  it('credits only known recipes, once each, with full TikTok video links', () => {
+    const ids = new Set(seedRecipes.map((r) => r.id));
+    const seen = new Set<string>();
+    for (const c of curatedCredits) {
+      expect(ids.has(c.recipeId)).toBe(true);
+      expect(seen.has(c.recipeId)).toBe(false);
+      seen.add(c.recipeId);
+      expect(c.videoUrl).toMatch(/^https:\/\/www\.tiktok\.com\/@[\w.]+\/video\/\d{8,25}$/);
+      expect(c.videoUrl.toLowerCase()).toContain(`/${c.handle.replace(/^@?/, '@').toLowerCase()}/`);
+    }
+  });
+
+  it('applies a curated credit and the Trending flag to its recipe', () => {
+    const [first] = seedRecipes;
+    const [credited] = withCredits(
+      [first!],
+      [
+        {
+          recipeId: first!.id,
+          handle: 'cook.it',
+          videoUrl: 'https://www.tiktok.com/@cook.it/video/7301234567890123456',
+          trending: true,
+        },
+      ],
+    );
+    expect(credited).toMatchObject({
+      isTrending: true,
+      creator: {
+        handle: '@cook.it',
+        profileUrl: 'https://www.tiktok.com/@cook.it',
+        videoUrl: 'https://www.tiktok.com/@cook.it/video/7301234567890123456',
+      },
+    });
+    expect(withCredits([first!], [])[0]).toBe(first);
   });
 
   it('offers at least two options per meal type for every single diet', () => {

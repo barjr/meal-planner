@@ -20,3 +20,10 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockParams = {};
 });
+
+// The TikTok player is a web view; in tests it renders as a plain view with its props.
+jest.mock('react-native-webview', () => {
+  const { View } = jest.requireActual('react-native');
+  const { createElement } = jest.requireActual('react');
+  return { WebView: (props: object) => createElement(View, props) };
+});

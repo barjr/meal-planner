@@ -3,6 +3,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { Recipe } from '../api/types';
+import { TikTokEmbed } from '../components/TikTokEmbed';
 import { Badge, Banner, Card } from '../components/ui';
 import { useApp } from '../state/AppState';
 import { colors, fonts, radius, space, text } from '../theme';
@@ -64,9 +65,15 @@ export function RecipeScreen() {
             style={styles.link}
             onPress={() => Linking.openURL(recipe.creator!.videoUrl)}
           >
-            Watch
+            Open in TikTok
           </Text>
         </Card>
+      )}
+      {recipe.creator && (
+        <TikTokEmbed
+          videoUrl={recipe.creator.videoUrl}
+          title={`${recipe.name} by ${recipe.creator.handle} on TikTok`}
+        />
       )}
 
       <View style={styles.stats}>
