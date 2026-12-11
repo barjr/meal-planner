@@ -14,7 +14,9 @@
     "db:seed": "tsx seed/seed.ts",
     "kroger:map": "tsx scripts/map-products.ts",
     "recipes:coverage": "tsx scripts/diet-coverage.ts",
-    "benchmark": "tsx scripts/benchmark.ts"
+    "benchmark": "tsx scripts/benchmark.ts",
+    "measure:savings": "tsx scripts/savings.ts",
+    "measure:api": "tsx scripts/api-benchmark.ts"
   },
   "dependencies": {
     "@meal-planner/core": "workspace:*",
