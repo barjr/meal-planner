@@ -13,7 +13,8 @@
     "format": "prettier --write .",
     "db:migrate": "pnpm --filter @meal-planner/api db:migrate",
     "db:seed": "pnpm --filter @meal-planner/api db:seed",
-    "dev:api": "pnpm --filter @meal-planner/api dev"
+    "dev:api": "pnpm --filter @meal-planner/api dev",
+    "dev:mobile": "pnpm --filter @meal-planner/mobile start"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
