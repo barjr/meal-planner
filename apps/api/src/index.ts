@@ -5,6 +5,7 @@ import { createKrogerClient } from './kroger';
 import { PgPriceCache } from './prices/priceCache';
 import { PriceService } from './prices/priceService';
 import { ProductRepo } from './products/productRepo';
+import { SpoonacularClient } from './discover/spoonacular';
 import { DbRecipeSource } from './recipes/dbRecipeSource';
 import { seedProducts } from './seed-data';
 
@@ -29,6 +30,7 @@ const app = createApp({
   prices,
   products,
   krogerMode: config.KROGER_MODE,
+  discover: new SpoonacularClient(config.SPOONACULAR_API_KEY),
 });
 
 app.listen(config.PORT, () => {
