@@ -1,12 +1,12 @@
 import { DIET_TAGS, type DietTag } from '@meal-planner/core';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { Member, Store } from '../api/types';
 import { Chip } from '../components/Chip';
 import { Banner, Button, Card } from '../components/ui';
 import { useApp, type Profile } from '../state/AppState';
-import { colors, space, text } from '../theme';
+import { colors, fonts, radius, space, text } from '../theme';
 
 const DIET_LABELS: Record<DietTag, string> = {
   vegetarian: 'Vegetarian',
@@ -130,24 +130,24 @@ export function SetupScreen() {
       keyboardShouldPersistTaps="handled"
     >
       <Card>
-        <Text style={text.heading}>Weekly grocery budget</Text>
-        <View style={styles.row}>
+        <Text style={text.overline}>Weekly grocery budget</Text>
+        <View style={styles.budgetRow}>
           <Text style={styles.prefix}>$</Text>
           <TextInput
             accessibilityLabel="Weekly budget in dollars"
             keyboardType="decimal-pad"
             value={budget}
             onChangeText={setBudget}
-            style={[styles.input, { flex: 1 }]}
+            style={styles.budgetInput}
           />
         </View>
       </Card>
 
       <Card>
-        <Text style={text.heading}>Who's eating</Text>
+        <Text style={text.overline}>Who's eating</Text>
         <Text style={text.muted}>Meals are shared, so they'll suit everyone's diet.</Text>
         {members.map((m, i) => (
-          <View key={i} style={styles.member}>
+          <View key={i} style={[styles.member, i === 0 && { borderTopWidth: 0 }]}>
             <View style={styles.row}>
               <TextInput
                 accessibilityLabel={`Person ${i + 1} name`}
@@ -176,11 +176,15 @@ export function SetupScreen() {
               ))}
             </View>
             {members.length > 1 && (
-              <Button
-                variant="secondary"
-                label={`Remove ${m.name.trim() || `person ${i + 1}`}`}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Remove ${m.name.trim() || `person ${i + 1}`}`}
                 onPress={() => setMembers((ms) => ms.filter((_, j) => j !== i))}
-              />
+                hitSlop={8}
+                style={styles.remove}
+              >
+                <Text style={styles.removeText}>Remove</Text>
+              </Pressable>
             )}
           </View>
         ))}
@@ -194,7 +198,7 @@ export function SetupScreen() {
       </Card>
 
       <Card>
-        <Text style={text.heading}>Your Kroger store</Text>
+        <Text style={text.overline}>Your Kroger store</Text>
         <View style={styles.row}>
           <TextInput
             accessibilityLabel="ZIP code"
@@ -219,7 +223,7 @@ export function SetupScreen() {
       </Card>
 
       <Card>
-        <Text style={text.heading}>Already in your pantry</Text>
+        <Text style={text.overline}>Already in your pantry</Text>
         <Text style={text.muted}>We won't add these to your shopping list or budget.</Text>
         <View style={styles.chips}>
           {STAPLES.map(([id, label]) => (
@@ -240,24 +244,46 @@ export function SetupScreen() {
 }
 
 const styles = StyleSheet.create({
-  page: { padding: space.lg, gap: space.lg, paddingBottom: space.xl * 2 },
+  page: { padding: space.lg, gap: space.md, paddingBottom: space.xxl * 2 },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: space.sm },
-  prefix: { fontSize: 18, color: colors.muted },
+  budgetRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.xs,
+    borderBottomWidth: 2,
+    borderColor: colors.text,
+    paddingBottom: space.xs,
+  },
+  prefix: { fontFamily: fonts.display, fontSize: 30, color: colors.muted },
+  budgetInput: {
+    flex: 1,
+    fontFamily: fonts.display,
+    fontSize: 30,
+    color: colors.text,
+    paddingVertical: space.xs,
+  },
   input: {
+    // A zero basis with minWidth 0 lets inputs share a row without overflowing it.
+    flexBasis: 0,
+    minWidth: 0,
+    minHeight: 46,
     borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 8,
+    borderColor: colors.borderStrong,
+    borderRadius: radius.sm,
     paddingHorizontal: space.md,
     paddingVertical: space.sm,
+    fontFamily: fonts.regular,
     fontSize: 16,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.background,
     color: colors.text,
   },
   member: {
     gap: space.sm,
     paddingVertical: space.md,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
+    borderTopWidth: 1,
+    borderColor: colors.surfaceMuted,
   },
+  remove: { alignSelf: 'flex-start', paddingVertical: space.xs },
+  removeText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.danger },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginTop: space.sm },
 });

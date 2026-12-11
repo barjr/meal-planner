@@ -31,8 +31,9 @@ it('shows nutrition, ingredients, steps and the creator credit', async () => {
   await renderWithState(<RecipeScreen />, { api });
   expect(await screen.findByText('Hearty lentil soup')).toBeTruthy();
   expect(api.getRecipe).toHaveBeenCalledWith('lentil-soup');
-  expect(screen.getByText('• Dry lentils, 1 lb')).toBeTruthy();
-  expect(screen.getByText('2. Simmer 30 minutes.')).toBeTruthy();
+  expect(screen.getByText('Dry lentils, 1 lb')).toBeTruthy();
+  expect(screen.getByText('Simmer 30 minutes.')).toBeTruthy();
+  expect(screen.getByText('Vegan')).toBeTruthy();
   expect(screen.getByText('Recipe by @cheapeats')).toBeTruthy();
   expect(screen.getByText('300')).toBeTruthy();
 });
