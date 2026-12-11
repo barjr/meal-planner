@@ -1,14 +1,22 @@
 import {
   buildShoppingList,
   DIET_TAGS,
+  evaluatePlan,
+  groupBySection,
   MEAL_TYPES,
+  planWeek,
+  PlannerError,
+  swapOptions,
   type DietTag,
+  type PlanEvaluation,
+  type PlannerInput,
   type Product,
   type ProductPrice,
 } from '@meal-planner/core';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { z, ZodError } from 'zod';
 import { KrogerApiError, type KrogerClient } from './kroger';
+import { loadStoreCatalog, type StoreCatalog } from './plans/plannerInput';
 import type { PriceService } from './prices/priceService';
 import type { RecipeSource } from './recipes/recipeSource';
 
@@ -59,6 +67,35 @@ const costQuery = z.object({
   servings: z.coerce.number().int().min(1).max(40).optional(),
 });
 
+const member = z.object({
+  name: z.string().trim().min(1).max(40),
+  dailyCalories: z.number().int().min(500).max(6000),
+  restrictions: z.array(z.enum(DIET_TAGS)).max(DIET_TAGS.length).default([]),
+});
+
+const planBody = z.object({
+  locationId,
+  budgetCents: z.number().int().min(100).max(2_000_000),
+  members: z.array(member).min(1).max(12),
+  ownedStaples: z.array(z.string().min(1)).max(100).default([]),
+  seed: z.number().int().nonnegative().optional(),
+});
+
+const selection = z.object({
+  breakfast: z.array(z.string().min(1)).length(7),
+  lunch: z.array(z.string().min(1).nullable()).length(7),
+  dinner: z.array(z.string().min(1)).length(7),
+});
+
+const evaluateBody = planBody.extend({
+  selection,
+  /** The portion scale planWeek returned; edits keep portions as they were. */
+  portionScale: z.number().min(0.6).max(1).default(1),
+});
+const swapBody = evaluateBody.extend({
+  slot: z.object({ day: z.number().int().min(0).max(6), meal: z.enum(MEAL_TYPES) }),
+});
+
 /** Wraps async handlers so rejected promises reach the error middleware. */
 const route =
   (fn: (req: Request, res: Response) => Promise<unknown>) =>
@@ -69,6 +106,7 @@ const route =
 export function createApp(deps: AppDeps): express.Express {
   const app = express();
   app.disable('x-powered-by');
+  app.use(express.json({ limit: '50kb' }));
 
   app.get('/health', (_req, res) => {
     res.json({ ok: true, krogerMode: deps.krogerMode });
@@ -184,6 +222,95 @@ export function createApp(deps: AppDeps): express.Express {
     }),
   );
 
+  const plannerInput = (body: z.infer<typeof planBody>, catalog: StoreCatalog): PlannerInput => ({
+    budgetCents: body.budgetCents,
+    members: body.members,
+    recipes: catalog.recipes,
+    products: catalog.products,
+    prices: catalog.prices,
+    ownedStaples: body.ownedStaples,
+    options: body.seed === undefined ? {} : { seed: body.seed },
+  });
+
+  /** Shape a plan evaluation for the app: names on meals, list grouped by section. */
+  const present = (ev: PlanEvaluation, catalog: StoreCatalog) => {
+    const names = new Map(catalog.recipes.map((r) => [r.id, r.name]));
+    return {
+      costCents: ev.costCents,
+      budgetCents: ev.budgetCents,
+      budgetLeftCents: ev.budgetLeftCents,
+      withinBudget: ev.withinBudget,
+      portionScale: ev.portionScale,
+      caloriesPlanned: Math.round(ev.caloriesPlanned),
+      calorieTarget: Math.round(ev.calorieTarget),
+      members: ev.members.map((m) => ({
+        ...m,
+        portion: Math.round(m.portion * 100) / 100,
+        plannedCalories: Math.round(m.plannedCalories),
+        targetCalories: Math.round(m.targetCalories),
+      })),
+      wasteCents: ev.wasteCents,
+      meals: ev.meals.map((m) => ({
+        ...m,
+        name: names.get(m.recipeId)!,
+        servings: Math.round(m.servings * 100) / 100,
+        calories: Math.round(m.calories),
+      })),
+      shoppingList: {
+        totalCents: ev.shoppingList.totalCents,
+        sections: [...groupBySection(ev.shoppingList.lines)].map(([section, lines]) => ({
+          section,
+          lines: lines.map((l) => ({ ...l, quantityUsed: Math.round(l.quantityUsed * 10) / 10 })),
+        })),
+      },
+      pricesAsOf: catalog.pricesAsOf,
+      pricesStale: catalog.stale,
+    };
+  };
+
+  app.post(
+    '/plans',
+    route(async (req, res) => {
+      const body = planBody.parse(req.body);
+      const catalog = await loadStoreCatalog(deps, body.locationId);
+      const result = planWeek(plannerInput(body, catalog));
+      res.json({
+        selection: result.selection,
+        plan: present(result.evaluation, catalog),
+        warnings: result.warnings,
+        excluded: result.excluded,
+        stats: result.stats,
+      });
+    }),
+  );
+
+  app.post(
+    '/plans/evaluate',
+    route(async (req, res) => {
+      const body = evaluateBody.parse(req.body);
+      const catalog = await loadStoreCatalog(deps, body.locationId);
+      const ev = evaluatePlan(plannerInput(body, catalog), body.selection, body.portionScale);
+      res.json({ selection: body.selection, plan: present(ev, catalog) });
+    }),
+  );
+
+  app.post(
+    '/plans/swap-options',
+    route(async (req, res) => {
+      const body = swapBody.parse(req.body);
+      const catalog = await loadStoreCatalog(deps, body.locationId);
+      res.json({
+        slot: body.slot,
+        options: swapOptions(
+          plannerInput(body, catalog),
+          body.selection,
+          body.slot,
+          body.portionScale,
+        ),
+      });
+    }),
+  );
+
   app.use((_req, res) => {
     res.status(404).json({ error: 'Not found' });
   });
@@ -194,6 +321,12 @@ export function createApp(deps: AppDeps): express.Express {
         error: 'Invalid request',
         issues: err.issues.map((i) => ({ path: i.path.join('.'), message: i.message })),
       });
+    }
+    if (err instanceof PlannerError) {
+      return res.status(422).json({ error: err.message });
+    }
+    if (err instanceof SyntaxError && 'body' in (err as object)) {
+      return res.status(400).json({ error: 'Request body must be valid JSON' });
     }
     if (err instanceof KrogerApiError) {
       console.error(err);
