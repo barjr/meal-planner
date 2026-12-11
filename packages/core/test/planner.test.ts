@@ -331,6 +331,19 @@ describe('swapOptions', () => {
     expect(tight).toHaveLength(options.length);
   });
 
+  it('keeps portions fixed so a pricier swap shows as over budget', () => {
+    const ev = evaluatePlan(input, base.selection);
+    const tight = swapOptions({ ...input, budgetCents: ev.costCents }, base.selection, slot);
+    const pricier = tight.filter((o) => o.costCents > ev.costCents);
+    expect(pricier.length).toBeGreaterThan(0);
+    expect(pricier.every((o) => o.overBudget)).toBe(true);
+  });
+
+  it('rejects an out-of-range portion scale', () => {
+    expect(() => swapOptions(input, base.selection, slot, 0.2)).toThrow(/portionScale/);
+    expect(() => evaluatePlan(input, base.selection, 1.5)).toThrow(/portionScale/);
+  });
+
   it('offers recipes only, not leftovers, for lunch', () => {
     const lunch = swapOptions(input, base.selection, { day: 3, meal: 'lunch' });
     expect(lunch.every((o) => typeof o.recipeId === 'string')).toBe(true);

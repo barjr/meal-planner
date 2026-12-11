@@ -1,7 +1,7 @@
 import { suitsHousehold, type DietTag } from '../diet';
 import type { MealType, Recipe } from '../types';
 import { MEAL_TYPES } from '../types';
-import { evaluate, type PlanContext } from './evaluate';
+import { evaluate, MIN_PORTION_SCALE, type PlanContext } from './evaluate';
 import { createRandom, shuffle } from './random';
 import {
   DAYS,
@@ -382,32 +382,51 @@ export function planWeek(input: PlannerInput): PlanResult {
   };
 }
 
-/** Score an existing selection, for example after the user has made swaps. */
-export function evaluatePlan(input: PlannerInput, selection: Selection): PlanEvaluation {
+/**
+ * Score an existing selection, for example after the user has made swaps. Portions
+ * stay at `portionScale` (the scale planWeek chose, 1 for full portions), so an
+ * expensive swap shows up as over budget instead of shrinking portions.
+ */
+export function evaluatePlan(
+  input: PlannerInput,
+  selection: Selection,
+  portionScale = 1,
+): PlanEvaluation {
   const p = prepare(input);
   validateSelection(p, selection);
-  return evaluate(p.ctx, selection, true);
+  return evaluate(p.ctx, selection, true, checkScale(portionScale));
+}
+
+function checkScale(scale: number): number {
+  if (!(scale >= MIN_PORTION_SCALE && scale <= 1)) {
+    throw new PlannerError(`portionScale must be between ${MIN_PORTION_SCALE} and 1.`);
+  }
+  return scale;
 }
 
 /**
  * Every recipe that could fill a slot, with the plan's cost, budget left and
- * calories if it were chosen. Over-budget options are flagged, not hidden.
+ * calories if it were chosen, at the plan's current portion scale. Over-budget
+ * options are flagged, not hidden.
  */
 export function swapOptions(
   input: PlannerInput,
   selection: Selection,
   slot: SlotRef,
+  portionScale = 1,
 ): SwapOption[] {
   const p = prepare(input);
   validateSelection(p, selection);
-  const base = evaluate(p.ctx, selection);
+  const scale = checkScale(portionScale);
+  const base = evaluate(p.ctx, selection, false, scale);
   const current =
     slot.meal === 'lunch' ? selection.lunch[slot.day] : selection[slot.meal][slot.day];
 
   return candidatesFor(p, slot)
     .filter((id) => id !== null)
     .map((id) => {
-      const ev = id === current ? base : evaluate(p.ctx, withSlot(selection, slot, id));
+      const ev =
+        id === current ? base : evaluate(p.ctx, withSlot(selection, slot, id), false, scale);
       return {
         recipeId: id,
         name: p.ctx.recipes.get(id)!.name,

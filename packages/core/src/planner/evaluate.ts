@@ -104,8 +104,17 @@ function countRepeats(ids: ReadonlyArray<string | null>): number {
  * Score a weekly selection. Lower is better. Portions are sized per person so their
  * calories hit target (within min/max portion); if that's over budget, all portions
  * shrink together (down to MIN_PORTION_SCALE) until the plan fits.
+ *
+ * Pass `fixedScale` to keep portions at a given scale instead, as when the user edits
+ * a plan: a swap then shows its true effect on the budget rather than quietly
+ * shrinking everyone's portions.
  */
-export function evaluate(ctx: PlanContext, sel: Selection, full = false): PlanEvaluation {
+export function evaluate(
+  ctx: PlanContext,
+  sel: Selection,
+  full = false,
+  fixedScale?: number,
+): PlanEvaluation {
   const { options } = ctx;
   const w = options.weights;
   const { cooked, weeklyCaloriesPerPortion: C } = cookedMeals(ctx, sel);
@@ -115,9 +124,9 @@ export function evaluate(ctx: PlanContext, sel: Selection, full = false): PlanEv
   );
   const householdPortion = portions.reduce((a, b) => a + b, 0);
 
-  let scale = 1;
-  let { cost, waste } = quickCost(ctx, cooked, householdPortion);
-  if (cost > ctx.budgetCents) {
+  let scale = fixedScale ?? 1;
+  let { cost, waste } = quickCost(ctx, cooked, householdPortion * scale);
+  if (fixedScale === undefined && cost > ctx.budgetCents) {
     const floor = quickCost(ctx, cooked, householdPortion * MIN_PORTION_SCALE);
     if (floor.cost > ctx.budgetCents) {
       scale = MIN_PORTION_SCALE;
