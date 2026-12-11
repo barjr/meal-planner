@@ -14,7 +14,7 @@
  *    as quantity × price per unit. That is not what the register charges; this
  *    measures how far off it would be.
  * 3. Planner vs. a random plan. A random diet-safe week (no leftovers) priced with
- *    the same consolidated list, to show what the search adds.
+ *    the same consolidated list and snack sizing, to show what the search adds.
  */
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -27,6 +27,7 @@ import {
   suitsHousehold,
   type DietTag,
   type MealType,
+  type PlannedMeal,
   type PlannedRecipe,
   type PlannerInput,
   type Selection,
@@ -45,20 +46,17 @@ const paidQuotes = new Map([...paid].map(([id, priceCents]) => [id, { priceCents
 const recipesById = new Map(seedRecipes.map((r) => [r.id, r]));
 const dollars = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 
-/** Each cooking event in a selection: one per meal, with dinners doubled for leftovers. */
-function cookingEvents(sel: Selection, servings: number): PlannedRecipe[] {
-  const events: PlannedRecipe[] = [];
-  for (let d = 0; d < DAYS; d++) {
-    events.push({ recipe: recipesById.get(sel.breakfast[d]!)!, servings });
-    const lunch = sel.lunch[d];
-    if (lunch) events.push({ recipe: recipesById.get(lunch)!, servings });
-    const doubled = d + 1 < DAYS && sel.lunch[d + 1] === null;
-    events.push({
-      recipe: recipesById.get(sel.dinner[d]!)!,
-      servings: servings * (doubled ? 2 : 1),
+/**
+ * Each cooking event in a plan: one per meal (dinners doubled when they feed the next
+ * day's lunch) and one per day's snack, with everyone's snack servings that day.
+ */
+function cookingEvents(sel: Selection, meals: readonly PlannedMeal[]): PlannedRecipe[] {
+  return meals
+    .filter((m) => !m.isLeftover && m.servings > 0)
+    .map((m) => {
+      const doubled = m.meal === 'dinner' && m.day + 1 < DAYS && sel.lunch[m.day + 1] === null;
+      return { recipe: recipesById.get(m.recipeId)!, servings: m.servings * (doubled ? 2 : 1) };
     });
-  }
-  return events;
 }
 
 const random = createRandom(99);
@@ -77,7 +75,12 @@ function randomSelection(restrictions: DietTag[]): Selection {
     }
     return out;
   };
-  return { breakfast: week('breakfast'), lunch: week('lunch'), dinner: week('dinner') };
+  return {
+    breakfast: week('breakfast'),
+    lunch: week('lunch'),
+    dinner: week('dinner'),
+    snack: week('snack'),
+  };
 }
 
 interface Row {
@@ -109,7 +112,7 @@ async function main() {
     const plan = planWeek({ ...input, options: { seed: i + 1 } });
     const ev = plan.evaluation;
 
-    const perEvent = cookingEvents(plan.selection, s.members.length).map(
+    const perEvent = cookingEvents(plan.selection, ev.meals).map(
       (e) => buildShoppingList([e], products, paidQuotes).lines,
     );
     const lineCost = (l: ShoppingListLine) => l.lineTotalCents ?? 0;
