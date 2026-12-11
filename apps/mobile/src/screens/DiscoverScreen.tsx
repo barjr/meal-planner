@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react';
 import {
   FlatList,
   Image,
+  Keyboard,
   Linking,
   Pressable,
   StyleSheet,
@@ -92,6 +93,8 @@ export function DiscoverScreen() {
   async function search(offset = 0) {
     const q = query.trim();
     if (q.length < 2) return;
+    // Put the keyboard away so the results and the tab bar are in view.
+    Keyboard.dismiss();
     setBusy(true);
     setError(null);
     try {
@@ -106,13 +109,22 @@ export function DiscoverScreen() {
   }
 
   const showing = results ?? fav.favorites;
-  const open = (id: number) => router.push(`/discover/${id}`);
+  const open = (id: number) => {
+    Keyboard.dismiss();
+    router.push(`/discover/${id}`);
+  };
+  const clear = () => {
+    setQuery('');
+    setResults(null);
+    setError(null);
+  };
 
   return (
     <FlatList
       testID="discover-list"
       contentInsetAdjustmentBehavior="automatic"
       keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
       data={showing}
       keyExtractor={(r) => String(r.id)}
       renderItem={({ item, index }) => (
@@ -125,16 +137,32 @@ export function DiscoverScreen() {
       )}
       ListHeaderComponent={
         <View style={styles.header}>
-          <TextInput
-            accessibilityLabel="Search recipes"
-            placeholder="Search recipes, e.g. chicken soup"
-            placeholderTextColor={colors.muted}
-            value={query}
-            onChangeText={setQuery}
-            onSubmitEditing={() => search()}
-            returnKeyType="search"
-            style={styles.input}
-          />
+          <View style={styles.searchField}>
+            <Ionicons name="search" size={18} color={colors.muted} />
+            <TextInput
+              accessibilityLabel="Search recipes"
+              placeholder="Search recipes, e.g. chicken soup"
+              placeholderTextColor={colors.muted}
+              value={query}
+              onChangeText={setQuery}
+              onSubmitEditing={() => search()}
+              returnKeyType="search"
+              submitBehavior="blurAndSubmit"
+              enterKeyHint="search"
+              autoCorrect={false}
+              style={styles.input}
+            />
+            {query.length > 0 && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Clear search"
+                hitSlop={10}
+                onPress={clear}
+              >
+                <Ionicons name="close-circle" size={18} color={colors.subtle} />
+              </Pressable>
+            )}
+          </View>
           {diets.length > 0 && (
             <View style={styles.switchRow}>
               <Text style={[text.body, { flex: 1 }]}>
@@ -180,7 +208,10 @@ export function DiscoverScreen() {
             <Button
               label="Back to saved recipes"
               variant="secondary"
-              onPress={() => setResults(null)}
+              onPress={() => {
+                Keyboard.dismiss();
+                setResults(null);
+              }}
             />
           )}
           <Text style={text.muted}>
@@ -196,13 +227,19 @@ export function DiscoverScreen() {
 
 const styles = StyleSheet.create({
   header: { padding: space.lg, gap: space.md },
-  input: {
+  searchField: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.borderStrong,
     borderRadius: radius.md,
-    fontFamily: fonts.regular,
     paddingHorizontal: space.md,
+  },
+  input: {
+    flex: 1,
+    fontFamily: fonts.regular,
     paddingVertical: space.md,
     fontSize: 16,
     color: colors.text,

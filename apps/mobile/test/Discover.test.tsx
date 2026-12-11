@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
-import { Linking } from 'react-native';
+import { Keyboard, Linking } from 'react-native';
 import type { DiscoverRecipe } from '../src/api/types';
 import { DiscoverRecipeScreen } from '../src/screens/DiscoverRecipeScreen';
 import { DiscoverScreen, SPOONACULAR_URL } from '../src/screens/DiscoverScreen';
@@ -52,6 +52,28 @@ describe('DiscoverScreen', () => {
     expect(await screen.findByText('1 recipes found')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Open Bruschetta pasta' }));
     expect(router.push).toHaveBeenCalledWith('/discover/715538');
+  });
+
+  it('puts the keyboard away on search and clears the search', async () => {
+    const dismiss = jest.spyOn(Keyboard, 'dismiss');
+    const api = fakeApi({
+      searchRecipes: jest.fn().mockResolvedValue({
+        results: [{ id: 715538, title: 'Bruschetta pasta', image: null }],
+        total: 1,
+        offset: 0,
+      }),
+    });
+    await renderWithState(<DiscoverScreen />, { api });
+    expect(screen.getByTestId('discover-list').props.keyboardDismissMode).toBe('on-drag');
+    const input = screen.getByLabelText('Search recipes');
+    await fireEvent.changeText(input, 'pasta');
+    await fireEvent(input, 'submitEditing');
+    expect(dismiss).toHaveBeenCalled();
+    expect(await screen.findByText('1 recipes found')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Clear search' }));
+    expect(screen.getByLabelText('Search recipes').props.value).toBe('');
+    expect(screen.getByText('Saved recipes')).toBeTruthy();
+    dismiss.mockRestore();
   });
 
   it('can search without the diet filter', async () => {
