@@ -2,6 +2,8 @@
 module.exports = {
   preset: 'jest-expo',
   roots: ['<rootDir>/test'],
+  // Count every source file, not just the ones a test happens to load.
+  collectCoverageFrom: ['src/**/*.{ts,tsx}'],
   // The first render in a file lazily loads and transforms much of React Native. On a
   // cold CI runner, running alongside the other packages' tests, that alone can pass
   // Jest's 5 s default, so allow more time per test.
