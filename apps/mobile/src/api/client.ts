@@ -55,18 +55,12 @@ export function createApi(baseUrl: string = apiBaseUrl(), fetchFn: FetchFn = fet
     getRecipe: (id: string) =>
       request<{ recipe: Recipe }>(`/recipes/${encodeURIComponent(id)}`).then((r) => r.recipe),
     createPlan: (req: PlanRequest) => post<PlanResponse>('/plans', req),
-    evaluatePlan: (req: PlanRequest, selection: Selection, portionScale: number) =>
-      post<PlanResponse>('/plans/evaluate', { ...req, selection, portionScale }),
-    swapOptions: (
-      req: PlanRequest,
-      selection: Selection,
-      portionScale: number,
-      slot: { day: number; meal: string },
-    ) =>
+    evaluatePlan: (req: PlanRequest, selection: Selection) =>
+      post<PlanResponse>('/plans/evaluate', { ...req, selection }),
+    swapOptions: (req: PlanRequest, selection: Selection, slot: { day: number; meal: string }) =>
       post<{ options: SwapOption[] }>('/plans/swap-options', {
         ...req,
         selection,
-        portionScale,
         slot,
       }).then((r) => r.options),
   };

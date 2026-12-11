@@ -14,6 +14,12 @@ const MEAL_LABELS: Record<MealType, string> = {
   dinner: 'Dinner',
 };
 
+/** "1 serving = 440 cal · 3 tacos": what each person eats at this meal. */
+export function servingLabel(meal: Pick<Meal, 'caloriesPerServing' | 'servingSize'>): string {
+  const cal = `1 serving = ${meal.caloriesPerServing.toLocaleString('en-US')} cal`;
+  return meal.servingSize ? `${cal} · ${meal.servingSize}` : cal;
+}
+
 function MealRow({ meal, onPress }: { meal: Meal; onPress(): void }) {
   return (
     <Pressable
@@ -27,7 +33,7 @@ function MealRow({ meal, onPress }: { meal: Meal; onPress(): void }) {
         <Text style={text.body}>{meal.name}</Text>
         <Text style={text.muted}>
           {meal.isLeftover ? 'Leftovers from last night · ' : ''}
-          {meal.servings} servings · {meal.calories.toLocaleString('en-US')} cal
+          {servingLabel(meal)}
         </Text>
       </View>
       <Text style={styles.chevron}>›</Text>
@@ -113,8 +119,8 @@ export function WeekScreen() {
           </Text>
           {plan.members.map((m) => (
             <Text key={m.name} style={text.muted}>
-              {m.name}: {m.portion} servings per meal, {m.plannedCalories.toLocaleString('en-US')}{' '}
-              of {m.targetCalories.toLocaleString('en-US')} cal this week
+              {m.name}: {m.plannedCalories.toLocaleString('en-US')} of{' '}
+              {m.targetCalories.toLocaleString('en-US')} cal this week
             </Text>
           ))}
         </Card>

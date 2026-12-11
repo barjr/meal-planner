@@ -61,7 +61,15 @@ export function RecipeScreen() {
           </View>
         ))}
       </Card>
-      <Text style={text.muted}>Nutrition per serving.</Text>
+      <Card>
+        <Text style={text.heading}>
+          Your serving: {recipe.servingSize ?? '1 serving'} · {n.calories} cal
+        </Text>
+        <Text style={text.muted}>
+          Everyone eats one serving. This recipe makes {recipe.servings}. Nutrition above is per
+          serving.
+        </Text>
+      </Card>
       <Card>
         <Text style={text.heading}>Ingredients</Text>
         {recipe.ingredients.map((i) => (

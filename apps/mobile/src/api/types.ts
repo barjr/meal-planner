@@ -27,8 +27,13 @@ export interface Meal {
   recipeId: string;
   name: string;
   isLeftover: boolean;
+  /** Servings cooked: one per person. */
   servings: number;
+  /** Calories for everyone at this meal. */
   calories: number;
+  caloriesPerServing: number;
+  /** What one serving looks like, e.g. "1 1/2 cups" or "2 tacos". */
+  servingSize: string | null;
 }
 
 export interface ShoppingLine {
@@ -48,12 +53,10 @@ export interface Plan {
   budgetCents: number;
   budgetLeftCents: number;
   withinBudget: boolean;
-  portionScale: number;
   caloriesPlanned: number;
   calorieTarget: number;
   members: Array<{
     name: string;
-    portion: number;
     plannedCalories: number;
     targetCalories: number;
   }>;
@@ -89,6 +92,7 @@ export interface Recipe {
   name: string;
   mealType: MealType;
   servings: number;
+  servingSize?: string;
   nutrition: { calories: number; proteinG: number; carbsG: number; fatG: number };
   prepMinutes: number;
   steps: string[];

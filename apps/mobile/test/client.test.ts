@@ -37,14 +37,13 @@ describe('createApi', () => {
     });
   });
 
-  it('sends the selection, portion scale and slot for swap options', async () => {
+  it('sends the selection and slot for swap options', async () => {
     const fetchFn = respond(200, { options: [{ recipeId: 'a' }] });
     const api = createApi('http://x', fetchFn);
     const sel = { breakfast: [], lunch: [], dinner: [] };
     const options = await api.swapOptions(
       { locationId: 'L', budgetCents: 1, members: [], ownedStaples: [] },
       sel,
-      0.8,
       {
         day: 2,
         meal: 'dinner',
@@ -53,7 +52,6 @@ describe('createApi', () => {
     expect(options).toEqual([{ recipeId: 'a' }]);
     expect(JSON.parse(fetchFn.mock.calls[0][1].body)).toMatchObject({
       selection: sel,
-      portionScale: 0.8,
       slot: { day: 2, meal: 'dinner' },
     });
   });

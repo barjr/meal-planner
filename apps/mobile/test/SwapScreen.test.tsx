@@ -34,9 +34,9 @@ describe('SwapScreen', () => {
     return api;
   }
 
-  it('asks for options for the slot at the current portion scale', async () => {
+  it('asks for options for the slot', async () => {
     const api = await setup();
-    expect(api.swapOptions).toHaveBeenCalledWith(expect.anything(), planResponse().selection, 1, {
+    expect(api.swapOptions).toHaveBeenCalledWith(expect.anything(), planResponse().selection, {
       day: 2,
       meal: 'dinner',
     });
@@ -69,9 +69,8 @@ describe('SwapScreen', () => {
     await fireEvent.press(tacos);
     await fireEvent.press(tacos);
     await waitFor(() => expect(router.back).toHaveBeenCalled());
-    const [, selection, scale] = api.evaluatePlan.mock.calls[0]!;
+    const [, selection] = api.evaluatePlan.mock.calls[0]!;
     expect(selection.dinner[2]).toBe('tacos');
-    expect(scale).toBe(1);
   });
 
   it('opens a recipe from its option', async () => {

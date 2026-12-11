@@ -26,10 +26,9 @@ export function planResponse(overrides: Partial<PlanResponse['plan']> = {}): Pla
       budgetCents: 12000,
       budgetLeftCents: 1000,
       withinBudget: true,
-      portionScale: 1,
       caloriesPlanned: 25200,
       calorieTarget: 25200,
-      members: [{ name: 'Sam', portion: 1.25, plannedCalories: 12600, targetCalories: 12600 }],
+      members: [{ name: 'Sam', plannedCalories: 12600, targetCalories: 12600 }],
       wasteCents: 300,
       meals: days.flatMap((d) => [
         {
@@ -40,6 +39,8 @@ export function planResponse(overrides: Partial<PlanResponse['plan']> = {}): Pla
           isLeftover: false,
           servings: 2,
           calories: 800,
+          caloriesPerServing: 400,
+          servingSize: '1 1/2 cups',
         },
         d % 2 === 1
           ? {
@@ -50,6 +51,8 @@ export function planResponse(overrides: Partial<PlanResponse['plan']> = {}): Pla
               isLeftover: true,
               servings: 2,
               calories: 1000,
+              caloriesPerServing: 500,
+              servingSize: '2 tacos',
             }
           : {
               day: d,
@@ -59,6 +62,8 @@ export function planResponse(overrides: Partial<PlanResponse['plan']> = {}): Pla
               isLeftover: false,
               servings: 2,
               calories: 600,
+              caloriesPerServing: 300,
+              servingSize: '1 1/2 cups',
             },
         {
           day: d,
@@ -68,6 +73,8 @@ export function planResponse(overrides: Partial<PlanResponse['plan']> = {}): Pla
           isLeftover: false,
           servings: 2,
           calories: 1000,
+          caloriesPerServing: 500,
+          servingSize: '2 tacos',
         },
       ]),
       shoppingList: {

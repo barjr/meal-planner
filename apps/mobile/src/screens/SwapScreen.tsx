@@ -41,7 +41,7 @@ export function SwapScreen() {
     if (!current) return;
     let cancelled = false;
     api
-      .swapOptions(planRequest(), current.selection, current.plan.portionScale, { day, meal })
+      .swapOptions(planRequest(), current.selection, { day, meal })
       .then((o) => !cancelled && setOptions(o))
       .catch((err: Error) => !cancelled && setError(err.message));
     return () => {
@@ -66,7 +66,7 @@ export function SwapScreen() {
     setSaving(option.recipeId);
     try {
       const selection = withSwap(current.selection, day, meal, option.recipeId);
-      const res = await api.evaluatePlan(planRequest(), selection, current.plan.portionScale);
+      const res = await api.evaluatePlan(planRequest(), selection);
       setPlan({ ...res, warnings: [] });
       router.back();
     } catch (err) {

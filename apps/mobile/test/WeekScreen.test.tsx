@@ -31,6 +31,13 @@ describe('WeekScreen', () => {
     expect(screen.getByText('$110.00 of $120.00')).toBeTruthy();
   });
 
+  it('says how much one serving of each meal is', async () => {
+    await renderWithState(<WeekScreen />, { state: { plan: planResponse() } });
+    expect(screen.getAllByText('1 serving = 400 cal · 1 1/2 cups')).toHaveLength(7);
+    expect(screen.getAllByText(/1 serving = 500 cal · 2 tacos/).length).toBeGreaterThan(7);
+    expect(screen.queryByText(/servings per meal/)).toBeNull();
+  });
+
   it('keeps the totals inside the scroll view, pinned below the header', async () => {
     // Regression: the totals bar sat outside the scroll view and showed above the
     // "This week" header on a phone.
