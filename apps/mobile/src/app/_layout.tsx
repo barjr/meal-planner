@@ -1,27 +1,53 @@
+import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold } from '@expo-google-fonts/inter';
+import {
+  PlusJakartaSans_700Bold,
+  PlusJakartaSans_800ExtraBold,
+} from '@expo-google-fonts/plus-jakarta-sans';
+import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
+import { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppStateProvider } from '../state/AppState';
 import { colors } from '../theme';
+import { headerOptions } from '../theme/navigation';
+
+SplashScreen.preventAutoHideAsync().catch(() => {});
 
 export default function RootLayout() {
+  const [loaded, error] = useFonts({
+    Inter_400Regular,
+    Inter_500Medium,
+    Inter_600SemiBold,
+    PlusJakartaSans_700Bold,
+    PlusJakartaSans_800ExtraBold,
+  });
+
+  useEffect(() => {
+    if (loaded || error) SplashScreen.hideAsync().catch(() => {});
+  }, [loaded, error]);
+
+  // If a font fails to load, carry on with the system font rather than a blank screen.
+  if (!loaded && !error) return null;
+
   return (
     <SafeAreaProvider>
       <AppStateProvider>
         <StatusBar style="dark" />
         <Stack
           screenOptions={{
-            headerTintColor: colors.primary,
+            ...headerOptions,
+            headerTintColor: colors.text,
             // A solid header, so screen content always starts below it.
             headerTransparent: false,
-            headerStyle: { backgroundColor: colors.surface },
-            headerTitleStyle: { color: colors.text },
+            headerBackButtonDisplayMode: 'minimal',
             contentStyle: { backgroundColor: colors.background },
           }}
         >
           <Stack.Screen name="index" options={{ headerShown: false }} />
           <Stack.Screen name="(tabs)" options={{ headerShown: false, title: 'Back' }} />
-          <Stack.Screen name="swap/[day]/[meal]" options={{ title: 'Swap meal' }} />
+          <Stack.Screen name="swap/[day]/[meal]" options={{ title: 'Swap a meal' }} />
           <Stack.Screen name="recipe/[id]" options={{ title: 'Recipe' }} />
         </Stack>
       </AppStateProvider>
