@@ -40,7 +40,7 @@ describe('createApi', () => {
   it('sends the selection and slot for swap options', async () => {
     const fetchFn = respond(200, { options: [{ recipeId: 'a' }] });
     const api = createApi('http://x', fetchFn);
-    const sel = { breakfast: [], lunch: [], dinner: [] };
+    const sel = { breakfast: [], lunch: [], dinner: [], snack: [] };
     const options = await api.swapOptions(
       { locationId: 'L', budgetCents: 1, members: [], ownedStaples: [] },
       sel,

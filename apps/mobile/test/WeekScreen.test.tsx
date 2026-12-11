@@ -45,11 +45,29 @@ describe('WeekScreen', () => {
     expect(await screen.findByText('No breakfast recipes fit')).toBeTruthy();
   });
 
-  it('shows all 21 meals with running totals', async () => {
+  it('shows all 28 meals and snacks with running totals', async () => {
     await renderWithState(<WeekScreen />, { state: { plan: planResponse() } });
-    expect(screen.getAllByRole('button', { name: /Tap to swap/ })).toHaveLength(21);
+    expect(screen.getAllByRole('button', { name: /Tap to swap/ })).toHaveLength(28);
     expect(screen.getByTestId('calories-planned')).toHaveTextContent('25,200');
     expect(screen.getByText('$110.00 of $120.00')).toBeTruthy();
+  });
+
+  it("shows each day's snack, who eats how many, and each person's snacks a day", async () => {
+    await renderWithState(<WeekScreen />, { state: { plan: planResponse() } });
+    expect(
+      screen.getAllByText('1 serving = 285 cal · 1 apple with 2 tbsp peanut butter'),
+    ).toHaveLength(7);
+    expect(screen.getAllByText('Servings: Sam 2')).toHaveLength(7);
+    expect(screen.getByText(/Sam: 2 snacks a day/)).toBeTruthy();
+  });
+
+  it('hides the snack when nobody needs one', async () => {
+    const plan = planResponse();
+    plan.plan.members = plan.plan.members.map((m) => ({ ...m, snacksPerDay: 0 }));
+    plan.plan.meals = plan.plan.meals.map((m) => (m.meal === 'snack' ? { ...m, servings: 0 } : m));
+    await renderWithState(<WeekScreen />, { state: { plan } });
+    expect(screen.getAllByRole('button', { name: /Tap to swap/ })).toHaveLength(21);
+    expect(screen.getByText(/Sam: no snacks/)).toBeTruthy();
   });
 
   it('says how much one serving of each meal is', async () => {

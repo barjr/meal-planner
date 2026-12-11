@@ -9,13 +9,13 @@ Three tabs are always one tap away: **This week**, **Shopping list** and **House
 Swapping a meal and viewing a recipe open on top and return with Back, so the
 navigation stack never grows as you plan new weeks or edit the household.
 
-| Route                | Screen                                                                                                                                                |
-| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/week` (tab)        | Week at a glance: 21 meals, running budget left and calories planned, warnings, each person's portions. "Plan a new week" replaces the plan in place  |
-| `/shopping` (tab)    | Shopping list grouped by store section, with per-item prices, total and when prices were last updated                                                 |
-| `/setup` (tab)       | Weekly budget, household members (daily calories and diets), ZIP code and Kroger store, staples already in the pantry                                 |
-| `/swap/[day]/[meal]` | Every recipe that fits the slot. Tap once to preview the new budget left and calories, tap again to swap. Over-budget recipes are flagged, not hidden |
-| `/recipe/[id]`       | Nutrition per serving, ingredients, steps and creator credit                                                                                          |
+| Route                | Screen                                                                                                                                                                                                    |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/week` (tab)        | Week at a glance: 21 meals plus a daily snack (with who eats how many servings), running budget left and calories planned, warnings, each person's portions. "Plan a new week" replaces the plan in place |
+| `/shopping` (tab)    | Shopping list grouped by store section, with per-item prices, total and when prices were last updated                                                                                                     |
+| `/setup` (tab)       | Weekly budget, household members (daily calories and diets), ZIP code and Kroger store, staples already in the pantry                                                                                     |
+| `/swap/[day]/[meal]` | Every recipe that fits the slot. Tap once to preview the new budget left and calories, tap again to swap. Over-budget recipes are flagged, not hidden                                                     |
+| `/recipe/[id]`       | Nutrition per serving, ingredients, steps and creator credit                                                                                                                                              |
 
 The household profile and current plan are saved on the phone (AsyncStorage). There
 are no accounts in v1.

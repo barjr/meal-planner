@@ -50,6 +50,9 @@ describe('isCurrentPlan', () => {
     ) as never;
     expect(isCurrentPlan(old)).toBe(false);
     expect(isCurrentPlan(null)).toBe(false);
+    const beforeSnacks = planResponse();
+    delete (beforeSnacks.selection as Partial<typeof beforeSnacks.selection>).snack;
+    expect(isCurrentPlan(beforeSnacks)).toBe(false);
     expect(isCurrentPlan({})).toBe(false);
   });
 });

@@ -19,6 +19,7 @@ export function planResponse(overrides: Partial<PlanResponse['plan']> = {}): Pla
       breakfast: days.map(() => 'oatmeal'),
       lunch: ['soup', null, 'soup', null, 'soup', null, 'soup'],
       dinner: days.map((d) => `dinner-${d}`),
+      snack: days.map(() => 'apple-pb'),
     },
     warnings: [],
     plan: {
@@ -28,7 +29,7 @@ export function planResponse(overrides: Partial<PlanResponse['plan']> = {}): Pla
       withinBudget: true,
       caloriesPlanned: 25200,
       calorieTarget: 25200,
-      members: [{ name: 'Sam', plannedCalories: 12600, targetCalories: 12600 }],
+      members: [{ name: 'Sam', snacksPerDay: 2, plannedCalories: 12600, targetCalories: 12600 }],
       wasteCents: 300,
       meals: days.flatMap((d) => [
         {
@@ -75,6 +76,17 @@ export function planResponse(overrides: Partial<PlanResponse['plan']> = {}): Pla
           calories: 1000,
           caloriesPerServing: 500,
           servingSize: '2 tacos',
+        },
+        {
+          day: d,
+          meal: 'snack' as const,
+          recipeId: 'apple-pb',
+          name: 'Apple with peanut butter',
+          isLeftover: false,
+          servings: 2,
+          calories: 570,
+          caloriesPerServing: 285,
+          servingSize: '1 apple with 2 tbsp peanut butter',
         },
       ]),
       shoppingList: {

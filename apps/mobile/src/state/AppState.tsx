@@ -55,13 +55,15 @@ const STORAGE_KEY = 'meal-planner/state/v1';
 
 /**
  * Whether a saved plan has the shape this version of the app shows. Plans saved by an
- * older version (before one serving each, with no per-serving calories) are dropped
+ * older version (with no per-serving calories, or before snacks) are dropped
  * on load, so the week screen asks to plan again instead of crashing.
  */
 export function isCurrentPlan(plan: unknown): plan is PlanResponse {
   const p = plan as PlanResponse | null;
   return (
     !!p?.plan &&
+    Array.isArray(p.selection?.snack) &&
+    p.plan.members.every((m) => typeof m.snacksPerDay === 'number') &&
     Array.isArray(p.plan.meals) &&
     p.plan.meals.every((m) => typeof m.caloriesPerServing === 'number') &&
     Array.isArray(p.plan.shoppingList?.sections)

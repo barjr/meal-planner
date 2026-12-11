@@ -18,6 +18,7 @@ export function withSwap(
     breakfast: [...selection.breakfast],
     lunch: [...selection.lunch],
     dinner: [...selection.dinner],
+    snack: [...selection.snack],
   };
   if (meal === 'lunch') next.lunch[day] = recipeId;
   else next[meal][day] = recipeId;

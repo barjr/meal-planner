@@ -22,6 +22,7 @@ const MEAL_LABELS: Record<MealType, string> = {
   breakfast: 'Breakfast',
   lunch: 'Lunch',
   dinner: 'Dinner',
+  snack: 'Snack',
 };
 
 /**
@@ -46,9 +47,31 @@ const MEAL_ICONS: Record<MealType, { name: IconName; color: string; background: 
   breakfast: { name: 'sunny-outline', color: colors.warning, background: colors.warningSurface },
   lunch: { name: 'leaf-outline', color: colors.primary, background: colors.primarySoft },
   dinner: { name: 'restaurant-outline', color: colors.info, background: colors.infoSurface },
+  snack: { name: 'nutrition-outline', color: colors.danger, background: colors.dangerSurface },
 };
 
-function MealRow({ meal, onPress }: { meal: Meal; onPress(): void }) {
+function snackCount(n: number): string {
+  return n === 0 ? 'no snacks' : n === 1 ? '1 snack a day' : `${n} snacks a day`;
+}
+
+/** "Sam 2, Kid 1": who eats how many servings of the day's snack. */
+function snackEaters(members: ReadonlyArray<{ name: string; snacksPerDay: number }>): string {
+  return members
+    .filter((m) => m.snacksPerDay > 0)
+    .map((m) => `${m.name} ${m.snacksPerDay}`)
+    .join(', ');
+}
+
+function MealRow({
+  meal,
+  eaters,
+  onPress,
+}: {
+  meal: Meal;
+  /** For a snack: who eats how many servings. */
+  eaters?: string;
+  onPress(): void;
+}) {
   const icon = MEAL_ICONS[meal.meal];
   return (
     <Pressable
@@ -70,6 +93,7 @@ function MealRow({ meal, onPress }: { meal: Meal; onPress(): void }) {
           {meal.isLeftover ? 'Leftovers from last night · ' : ''}
           {servingLabel(meal)}
         </Text>
+        {eaters ? <Text style={text.muted}>Servings: {eaters}</Text> : null}
       </View>
       <Ionicons name="chevron-forward" size={18} color={colors.subtle} />
     </Pressable>
@@ -129,7 +153,7 @@ export function WeekScreen() {
       >
         <EmptyState
           title="Plan your week"
-          body={`We'll pick 21 meals that fit your ${formatCents(state.profile.budgetCents)} budget at ${state.profile.store?.name ?? 'your store'}.`}
+          body={`We'll pick 21 meals and daily snacks that fit your ${formatCents(state.profile.budgetCents)} budget at ${state.profile.store?.name ?? 'your store'}.`}
         >
           {error && <Banner tone="danger">{error}</Banner>}
           <Button label="Plan my week" onPress={generate} busy={busy} />
@@ -174,8 +198,8 @@ export function WeekScreen() {
           </Text>
           {plan.members.map((m) => (
             <Text key={m.name} style={text.muted}>
-              {m.name}: {m.plannedCalories.toLocaleString('en-US')} of{' '}
-              {m.targetCalories.toLocaleString('en-US')} cal this week
+              {m.name}: {snackCount(m.snacksPerDay)} · {m.plannedCalories.toLocaleString('en-US')}{' '}
+              of {m.targetCalories.toLocaleString('en-US')} cal this week
             </Text>
           ))}
         </Card>
@@ -210,11 +234,17 @@ export function WeekScreen() {
             <View style={styles.dayCard}>
               {MEAL_TYPES.map((meal, i) => {
                 const m = plan.meals.find((x) => x.day === d && x.meal === meal);
-                return m ? (
+                // A snack nobody needs (everyone is at their target already) is hidden.
+                if (!m || (meal === 'snack' && m.servings === 0)) return null;
+                return (
                   <View key={meal} style={i > 0 && styles.divider}>
-                    <MealRow meal={m} onPress={() => router.push(`/swap/${d}/${meal}`)} />
+                    <MealRow
+                      meal={m}
+                      eaters={meal === 'snack' ? snackEaters(plan.members) : undefined}
+                      onPress={() => router.push(`/swap/${d}/${meal}`)}
+                    />
                   </View>
-                ) : null;
+                );
               })}
             </View>
           </View>

@@ -13,7 +13,7 @@ while hitting each person's calorie target and respecting dietary restrictions.
 
 - Each week the user enters a budget and their household (each person's daily
   calorie target and dietary restrictions).
-- The planner suggests 21 meals that stay **at or under budget**, land close to the
+- The planner suggests 21 meals plus daily snacks that stay **at or under budget**, land close to the
   household's calorie target with **one serving per person**, **reuse ingredients**
   across meals, buy **whole packages**, and count **pantry staples once**.
 - Users can swap any meal while seeing a running "budget left" and "calories planned".
@@ -195,7 +195,7 @@ pnpm typecheck   # strict TypeScript across the workspace
 TEST_DATABASE_URL=postgres://planner:planner@localhost:5432/meal_planner_test pnpm test
 ```
 
-333 tests today: the planner, cost model and diet rules in `core`, the price cache and substitution
+359 tests today: the planner, cost model and diet rules in `core`, the price cache and substitution
 logic, the live Kroger client against a scripted fake (auth, token refresh, batching,
 response parsing), seed data validation (every ingredient mapped, calories consistent
 with macros, diet coverage), HTTP integration tests against real Postgres, and mobile

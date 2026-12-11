@@ -19,6 +19,7 @@ export interface Selection {
   breakfast: string[];
   lunch: Array<string | null>;
   dinner: string[];
+  snack: string[];
 }
 
 export interface Meal {
@@ -60,6 +61,8 @@ export interface Plan {
   calorieTarget: number;
   members: Array<{
     name: string;
+    /** Whole snack servings this person eats each day. */
+    snacksPerDay: number;
     plannedCalories: number;
     targetCalories: number;
   }>;
