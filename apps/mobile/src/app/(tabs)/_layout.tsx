@@ -51,6 +51,10 @@ export default function TabsLayout() {
         <Trigger.Icon {...tabIcon('cart', 'cart.fill', 'cart-outline', 'cart')} />
         <Trigger.Label>Shopping list</Trigger.Label>
       </Trigger>
+      <Trigger name="discover">
+        <Trigger.Icon {...tabIcon('safari', 'safari.fill', 'compass-outline', 'compass')} />
+        <Trigger.Label>Discover</Trigger.Label>
+      </Trigger>
       <Trigger name="setup">
         <Trigger.Icon {...tabIcon('person.2', 'person.2.fill', 'people-outline', 'people')} />
         <Trigger.Label>Household</Trigger.Label>

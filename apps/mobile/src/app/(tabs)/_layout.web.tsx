@@ -50,6 +50,10 @@ export default function TabsLayout() {
         options={{ title: 'Shopping list', tabBarIcon: icon('cart-outline', 'cart') }}
       />
       <Tabs.Screen
+        name="discover"
+        options={{ title: 'Discover', tabBarIcon: icon('compass-outline', 'compass') }}
+      />
+      <Tabs.Screen
         name="setup"
         options={{ title: 'Household', tabBarIcon: icon('people-outline', 'people') }}
       />
