@@ -10,13 +10,15 @@ describe('ShoppingScreen', () => {
     expect(screen.getByText('Spices & oils')).toBeTruthy();
     expect(screen.getByText('2 × $3.49 · $0.70/oz')).toBeTruthy();
     expect(screen.getByText(/compare other sizes and brands/)).toBeTruthy();
-    expect(screen.getByText('$6.98')).toBeTruthy();
+    expect(screen.getByLabelText(/at \$6\.98$/)).toBeTruthy();
   });
 
   it('marks staples you already own', async () => {
     await renderWithState(<ShoppingScreen />, { state: { plan: planResponse() } });
     expect(screen.getByText('Already in your pantry')).toBeTruthy();
-    expect(screen.getByText('$2.49')).toBeTruthy(); // cumin is not owned
+    expect(screen.getByLabelText(/at \$2\.49$/)).toBeTruthy(); // cumin is not owned
+    // Owned staples don't count toward the section subtotal.
+    expect(screen.getByLabelText('Spices & oils subtotal $2.49')).toBeTruthy();
   });
 
   it('says when prices were last updated, and when they are stale', async () => {
