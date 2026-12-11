@@ -1,53 +1,88 @@
 # Grocery Budget Meal Planner
 
-A mobile app that plans a week of breakfasts, lunches and dinners for a household
-**within a grocery budget**, using **live prices from the user's nearby Kroger store**,
-while hitting each person's calorie target and respecting dietary restrictions.
+[![CI](https://github.com/barjr/meal-planner/actions/workflows/ci.yml/badge.svg)](https://github.com/barjr/meal-planner/actions/workflows/ci.yml)
 
-> **Status: Phase 3 of 4.** The data model, curated recipes, Kroger integration with a
-> daily price cache, the REST API, the meal planner and the mobile app are done and
-> tested. TikTok credits, deployment and polish (Phase 4) come next, along with
-> screenshots and a demo GIF.
+An iPhone and Android app that plans a household's week of breakfasts, lunches,
+dinners and snacks **within a grocery budget**, using **live prices from the shopper's
+nearby Kroger store**, while hitting each person's calorie target and respecting
+dietary restrictions. Then it fills their Kroger cart for pickup.
 
-## What it does (target for v1)
+<p align="center">
+  <img src="docs/images/demo.gif" width="260" alt="Planning a week, swapping Saturday's dinner and opening the shopping list" />
+</p>
 
-- Each week the user enters a budget and their household (each person's daily
-  calorie target and dietary restrictions).
-- The planner suggests 21 meals plus daily snacks that stay **at or under budget**, land close to the
-  household's calorie target with **one serving per person**, **reuse ingredients**
-  across meals, buy **whole packages**, and count **pantry staples once**.
-- Users can swap any meal while seeing a running "budget left" and "calories planned".
-- Output: a week at a glance and a shopping list grouped by store section with
-  per-item Kroger prices.
+<p align="center">
+  <img src="docs/images/onboarding.png" width="170" alt="Welcome screen" />
+  <img src="docs/images/week.png" width="170" alt="The week, one day at a time, with budget left and calories planned" />
+  <img src="docs/images/swap.png" width="170" alt="Swapping a meal, with the new totals for each option" />
+  <img src="docs/images/shopping.png" width="170" alt="Shopping list grouped by store section with Kroger prices" />
+  <img src="docs/images/recipe.png" width="170" alt="A recipe with one serving's size and nutrition" />
+</p>
+
+**Stack:** Expo / React Native and TypeScript on the phone; Node, Express and
+TypeScript on the server; PostgreSQL; a shared pure-TypeScript planning library; Jest
+and React Native Testing Library; GitHub Actions; Render, Neon and EAS for hosting and
+builds.
+
+## What it does
+
+- **Plans the week.** The shopper enters a weekly budget and their household: each
+  person's daily calories and diets (vegetarian, vegan, gluten-, dairy-, nut-, pork- or
+  shellfish-free). The planner picks 21 meals plus snacks that stay **at or under
+  budget**, land close to each person's calorie target with **one serving per person**,
+  **reuse ingredients** across meals, buy **whole packages**, and count **pantry
+  staples once**.
+- **Live store prices.** Every ingredient is priced at the shopper's chosen Kroger store
+  through Kroger's public API, cached for a day, with a substitute when something is
+  out of stock.
+- **Swap anything.** Tap a meal to see every recipe that fits, each with the new
+  "budget left" and "calories planned" before you commit.
+- **Shopping list and cart.** A list grouped by store section with per-item prices and
+  price per ounce, and an **Add to Kroger cart** button that signs in with Kroger once
+  and fills the kroger.com cart for pickup.
+- **Discover.** Search recipes from around the web (Spoonacular), save them, and add
+  one to any meal: its ingredients are matched to products at your store and priced
+  like the rest of the week.
+- **Creator credits.** Recipes inspired by TikTok creators credit the creator and play
+  their video in TikTok's official embed player; a hand-curated **Trending** collection
+  sits on the Discover tab.
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-  subgraph Phone
+  subgraph Phone["Phone (EAS build or Expo Go)"]
     M[Expo / React Native app]
   end
-  subgraph Server["API server (Node + TypeScript)"]
-    A[Express REST API] --> RS[RecipeSource interface]
+  subgraph Render["API on Render"]
+    A[Express REST API] --> P[Planner]
+    A --> RS[RecipeSource]
     A --> PS[PriceService]
-    PS --> PC[(price_cache)]
-    PS --> KC[KrogerClient interface]
-    RS --> DB[(PostgreSQL)]
-    PC --- DB
+    A --> D[Discover: Spoonacular, 1 h cache]
+    A --> C[Kroger cart: OAuth + PKCE]
+    PS --> KC[KrogerClient]
   end
-  KC -->|live mode, OAuth2 client credentials| K[Kroger public API]
-  KC -.->|mock mode| F[Built-in sample stores and prices]
+  DB[(Postgres on Neon:<br/>recipes, products,<br/>price cache, sessions)]
+  RS --> DB
+  PS --> DB
+  C --> DB
+  KC -->|client credentials| K[Kroger Products and Locations APIs]
+  C -->|shopper sign-in| KC2[Kroger Cart API]
+  D --> S[Spoonacular API]
   M -->|HTTPS, no secrets| A
-  CORE[packages/core: diet rules, cost model, planner] -.used by.-> A
-  CORE -.used by.-> M
+  M -.->|embed player| T[TikTok]
+  CORE[packages/core: diet rules, cost model, planner] -.-> P
+  CORE -.-> M
 ```
 
-- **The Kroger client secret lives only on the server.** The app talks to our API.
+- **Secrets stay on the server.** The Kroger client secret, shoppers' Kroger tokens and
+  the Spoonacular key never reach the phone. The app holds only an opaque session id
+  in secure storage.
 - **`packages/core`** is pure TypeScript with no I/O: diet rules, the package-aware
-  cost model, and (in Phase 2) the planner. It is shared by the API and the app and
-  is the most heavily tested code.
+  cost model and the planner. The API and the app share it, and it is the most heavily
+  tested code (100% line coverage).
 - **`KrogerClient`** has a live implementation and a mock one with the same
-  interface, so everything runs and is testable before credentials exist.
+  interface, so everything runs and is testable without credentials.
 - **`RecipeSource`** is the pluggable recipe interface for the planner. Our curated
   database implements it. Spoonacular recipes come through a separate
   **`DiscoverSource`**, because Spoonacular's terms don't allow storing the ingredients
@@ -56,11 +91,12 @@ flowchart LR
 
 ```
 apps/
-  api/            REST API, migrations, seed data, Kroger integration
-  mobile/         Expo app: setup, week, swap, recipe and shopping list screens
+  api/            REST API, migrations, seed data, Kroger and Spoonacular integration
+  mobile/         Expo app: onboarding, week, swap, recipe, shopping list, Discover
 packages/
   core/           Shared domain logic (no I/O)
-docs/             Design notes and how-tos
+docs/             Design notes, measurements and how-tos
+render.yaml       Render Blueprint for the API
 ```
 
 ## Key design decisions
@@ -85,6 +121,23 @@ lunches) plus seeded perturbation restarts. Everyone eats exactly one serving of
 meal, never a resized portion; each person also gets 0–3 whole snack servings a day,
 sized to their own calorie target. Details and
 trade-offs: [docs/planner.md](docs/planner.md).
+
+How a week gets planned, in order:
+
+1. **Filter.** Keep recipes that suit every person's diets (derived from ingredient
+   allergens) and whose ingredients are priced or substitutable at the store.
+2. **Cost a week exactly.** Sum every ingredient across the week before rounding up to
+   whole packages, buy staples once, and skip staples the household already has. This
+   is what makes overlapping ingredients cheaper, and it's why the planner beats
+   costing recipe by recipe.
+3. **Greedy first plan.** Fill each slot with the recipe that adds the least to a
+   weighted score: dollars over budget (heavily), calorie error, perishable waste,
+   spend, and repeats.
+4. **Local search.** Try single-meal swaps, moves that cook one recipe for several
+   days, and leftover lunches; keep any change that lowers the score. Seeded random
+   restarts escape local optima, with a cap on evaluations to bound time.
+5. **Snacks last.** Give each person whole snack servings to close their calorie gap,
+   trimming from whoever has the most while the plan is over budget.
 
 **Measured on 300 random households** (1–5 people, budgets of $35–85 per person per
 week, 30% of people with a dietary restriction, mock shelf prices; full tables in
@@ -118,7 +171,7 @@ households. Measured on commit `0175ee9` (snacks sized to each person's target).
 | Error avoided by whole-package pricing   | Per-serving costing would understate the bill by **30.2%** ($32 a week)    | `pnpm measure:savings`                    |
 | Kroger requests saved by the price cache | **97.4%** fewer (1,446 to 38 over a simulated month of daily use)          | `BENCH_DATABASE_URL=… pnpm measure:api`   |
 | API latency, warm cache                  | Plan a week p50 149 ms / p95 498 ms; swap or re-price p50 8 ms / p95 10 ms | `BENCH_DATABASE_URL=… pnpm measure:api`   |
-| Tests and coverage                       | **359 tests**, 96.7% line coverage (planner and cost model 100%)           | `TEST_DATABASE_URL=… pnpm measure:tests`  |
+| Tests and coverage                       | **462 tests**, 96.8% line coverage (planner and cost model 100%)           | `TEST_DATABASE_URL=… pnpm measure:tests`  |
 
 Full tables and method: [planner](docs/planner-results.md),
 [savings and price accuracy](docs/measurements/savings.md),
@@ -126,6 +179,12 @@ Full tables and method: [planner](docs/planner-results.md),
 `measure:api` wipes the database it is given, so point it at a scratch database
 (for example `postgres://planner:planner@localhost:5432/meal_planner_bench`). It uses
 mock Kroger mode and no Kroger quota.
+
+## Deploying
+
+The API runs on Render's free plan with a free Neon Postgres, and the app is built with
+EAS. Step-by-step setup, including the secrets to enter and the Kroger redirect URI:
+[docs/deploy.md](docs/deploy.md).
 
 ## Running locally
 
@@ -270,7 +329,7 @@ pnpm typecheck   # strict TypeScript across the workspace
 TEST_DATABASE_URL=postgres://planner:planner@localhost:5432/meal_planner_test pnpm test
 ```
 
-441 tests today: the planner, cost model and diet rules in `core`, the price cache and substitution
+462 tests today: the planner, cost model and diet rules in `core`, the price cache and substitution
 logic, the live Kroger client against a scripted fake (auth, token refresh, batching,
 response parsing), seed data validation (every ingredient mapped, calories consistent
 with macros, diet coverage), HTTP integration tests against real Postgres, and mobile
@@ -294,5 +353,10 @@ Recipe coverage per diet (`pnpm --filter @meal-planner/api recipes:coverage`):
 ## Recipes and credits
 
 Recipes are written in our own words with nutrition per serving estimated from USDA
-FoodData Central. See [docs/adding-recipes.md](docs/adding-recipes.md) to add one,
-including TikTok-credited recipes.
+FoodData Central. See [docs/adding-recipes.md](docs/adding-recipes.md) to add one.
+
+TikTok credits are curated by hand in `apps/api/src/seed-data/creators.ts`: a recipe id,
+the creator's handle and the video's link. Nothing is scraped or downloaded. The
+recipe page credits the creator, links to their profile and plays the video in
+[TikTok's official embed player](https://developers.tiktok.com/doc/embed-player);
+`trending: true` adds the recipe to the Trending collection on the Discover tab.
