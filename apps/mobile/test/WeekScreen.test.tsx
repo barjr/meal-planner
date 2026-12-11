@@ -1,0 +1,60 @@
+import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { WeekScreen } from '../src/screens/WeekScreen';
+import { fakeApi, planResponse, renderWithState } from './fixtures';
+import { router } from './setup';
+
+describe('WeekScreen', () => {
+  it('plans a week from the empty state', async () => {
+    const api = fakeApi();
+    await renderWithState(<WeekScreen />, { api });
+    await fireEvent.press(screen.getByRole('button', { name: 'Plan my week' }));
+    expect(api.createPlan).toHaveBeenCalledWith(
+      expect.objectContaining({ locationId: 'MOCK-001', budgetCents: 12000 }),
+    );
+    expect(await screen.findByTestId('budget-left')).toHaveTextContent('$10.00');
+  });
+
+  it('shows the error when planning fails', async () => {
+    const api = fakeApi({
+      createPlan: jest.fn().mockRejectedValue(new Error('No breakfast recipes fit')),
+    });
+    await renderWithState(<WeekScreen />, { api });
+    await fireEvent.press(screen.getByRole('button', { name: 'Plan my week' }));
+    expect(await screen.findByText('No breakfast recipes fit')).toBeTruthy();
+  });
+
+  it('shows all 21 meals with running totals', async () => {
+    await renderWithState(<WeekScreen />, { state: { plan: planResponse() } });
+    expect(screen.getAllByRole('button', { name: /Tap to swap/ })).toHaveLength(21);
+    expect(screen.getByTestId('calories-planned')).toHaveTextContent('25,200');
+    expect(screen.getByText('$110.00 of $120.00')).toBeTruthy();
+  });
+
+  it('marks leftover lunches', async () => {
+    await renderWithState(<WeekScreen />, { state: { plan: planResponse() } });
+    expect(
+      screen.getByRole('button', { name: 'Tue lunch: Dinner 0, leftovers. Tap to swap.' }),
+    ).toBeTruthy();
+  });
+
+  it('opens the swap screen for a meal', async () => {
+    await renderWithState(<WeekScreen />, { state: { plan: planResponse() } });
+    await fireEvent.press(screen.getByRole('button', { name: /^Wed dinner/ }));
+    expect(router.push).toHaveBeenCalledWith('/swap/2/dinner');
+  });
+
+  it('flags an over-budget plan and shows planner warnings', async () => {
+    const plan = planResponse({ budgetLeftCents: -450, withinBudget: false });
+    plan.warnings = ['Only 5 dinner recipes fit this household, so some dinners repeat.'];
+    await renderWithState(<WeekScreen />, { state: { plan } });
+    expect(screen.getByText(/\$4.50 over your budget/)).toBeTruthy();
+    expect(screen.getByText(/Only 5 dinner recipes/)).toBeTruthy();
+    expect(screen.getByText('Over budget')).toBeTruthy();
+  });
+
+  it('goes to the shopping list', async () => {
+    await renderWithState(<WeekScreen />, { state: { plan: planResponse() } });
+    await fireEvent.press(screen.getByRole('button', { name: 'Shopping list' }));
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith('/shopping'));
+  });
+});

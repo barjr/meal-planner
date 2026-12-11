@@ -1,0 +1,69 @@
+import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { SetupScreen, validate } from '../src/screens/SetupScreen';
+import { EMPTY_PROFILE } from '../src/state/AppState';
+import { fakeApi, renderWithState, store } from './fixtures';
+import { router } from './setup';
+
+describe('validate', () => {
+  const member = { name: 'Sam', calories: '2000', restrictions: [] };
+  it('accepts a complete household', () => {
+    expect(validate('120', [member], store)).toEqual([]);
+  });
+  it.each([
+    ['', [member], store, /budget/],
+    ['120', [], store, /at least one person/],
+    ['120', [{ ...member, name: ' ' }], store, /needs a name/],
+    ['120', [{ ...member, calories: '200' }], store, /500 to 6,000/],
+    ['120', [member], null, /store/],
+  ] as const)('rejects budget %p', (budget, members, s, message) => {
+    expect(validate(budget, [...members], s).join(' ')).toMatch(message);
+  });
+});
+
+describe('SetupScreen', () => {
+  it('shows what is missing instead of saving', async () => {
+    await renderWithState(<SetupScreen />, { state: { profile: EMPTY_PROFILE } });
+    await fireEvent.press(screen.getByRole('button', { name: 'Save and plan my week' }));
+    expect(screen.getByText(/Choose your Kroger store/)).toBeTruthy();
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+
+  it('finds stores by ZIP and lets you pick one', async () => {
+    const api = fakeApi();
+    await renderWithState(<SetupScreen />, { api, state: { profile: EMPTY_PROFILE } });
+    await fireEvent.changeText(screen.getByLabelText('ZIP code'), '45202');
+    await fireEvent.press(screen.getByRole('button', { name: 'Find stores' }));
+    expect(api.findStores).toHaveBeenCalledWith('45202');
+    const option = await screen.findByRole('checkbox', { name: /Kroger Marketplace/ });
+    await fireEvent.press(option);
+    expect(option.props.accessibilityState.checked).toBe(true);
+  });
+
+  it('rejects a malformed ZIP without calling the server', async () => {
+    const api = fakeApi();
+    await renderWithState(<SetupScreen />, { api, state: { profile: EMPTY_PROFILE } });
+    await fireEvent.changeText(screen.getByLabelText('ZIP code'), '452');
+    await fireEvent.press(screen.getByRole('button', { name: 'Find stores' }));
+    expect(screen.getByText('Enter a 5-digit ZIP code.')).toBeTruthy();
+    expect(api.findStores).not.toHaveBeenCalled();
+  });
+
+  it('adds a person with a diet and saves the household', async () => {
+    await renderWithState(<SetupScreen />);
+    await fireEvent.changeText(screen.getByLabelText('Weekly budget in dollars'), '95.50');
+    await fireEvent.press(screen.getByRole('button', { name: 'Add person' }));
+    await fireEvent.changeText(screen.getByLabelText('Person 2 name'), 'Kid');
+    await fireEvent.changeText(screen.getByLabelText('Person 2 daily calories'), '1400');
+    await fireEvent.press(screen.getAllByRole('checkbox', { name: 'Vegetarian' })[1]!);
+    await fireEvent.press(screen.getByRole('button', { name: 'Save and plan my week' }));
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/week'));
+  });
+
+  it('removes a person', async () => {
+    await renderWithState(<SetupScreen />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Add person' }));
+    await fireEvent.changeText(screen.getByLabelText('Person 2 name'), 'Kid');
+    await fireEvent.press(screen.getByRole('button', { name: 'Remove Kid' }));
+    expect(screen.queryByLabelText('Person 2 name')).toBeNull();
+  });
+});
