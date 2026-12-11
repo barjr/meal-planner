@@ -1,4 +1,10 @@
-import { EMPTY_PROFILE, isProfileComplete, reducer, type State } from '../src/state/AppState';
+import {
+  EMPTY_PROFILE,
+  isCurrentPlan,
+  isProfileComplete,
+  reducer,
+  type State,
+} from '../src/state/AppState';
 import { planResponse, store } from './fixtures';
 
 const base: State = { loaded: true, profile: { ...EMPTY_PROFILE, store }, plan: planResponse() };
@@ -29,5 +35,21 @@ describe('isProfileComplete', () => {
   it('requires a store', () => {
     expect(isProfileComplete(EMPTY_PROFILE)).toBe(false);
     expect(isProfileComplete({ ...EMPTY_PROFILE, store })).toBe(true);
+  });
+});
+
+describe('isCurrentPlan', () => {
+  it('accepts a plan from this version of the app', () => {
+    expect(isCurrentPlan(planResponse())).toBe(true);
+  });
+
+  it('rejects a plan saved before per-serving calories existed', () => {
+    const old = planResponse();
+    old.plan.meals = old.plan.meals.map(
+      ({ caloriesPerServing: _c, servingSize: _s, ...m }) => m,
+    ) as never;
+    expect(isCurrentPlan(old)).toBe(false);
+    expect(isCurrentPlan(null)).toBe(false);
+    expect(isCurrentPlan({})).toBe(false);
   });
 });

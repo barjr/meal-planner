@@ -1,10 +1,31 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react-native';
-import { WeekScreen } from '../src/screens/WeekScreen';
+import { servingLabel, WeekScreen } from '../src/screens/WeekScreen';
 import { EMPTY_PROFILE } from '../src/state/AppState';
-import { fakeApi, planResponse, renderWithState } from './fixtures';
+import { fakeApi, planResponse, renderWithState, store } from './fixtures';
 import { router } from './setup';
 
 describe('WeekScreen', () => {
+  it('drops a plan saved by an older version instead of crashing', async () => {
+    // Regression: a plan saved before per-serving calories crashed the week screen.
+    const old = planResponse();
+    old.plan.meals = old.plan.meals.map(
+      ({ caloriesPerServing: _c, servingSize: _s, ...m }) => m,
+    ) as never;
+    await AsyncStorage.setItem(
+      'meal-planner/state/v1',
+      JSON.stringify({ profile: { ...EMPTY_PROFILE, store }, plan: old }),
+    );
+    await renderWithState(<WeekScreen />, { state: { loaded: false } });
+    expect(await screen.findByRole('button', { name: 'Plan my week' })).toBeTruthy();
+  });
+
+  it('still labels a meal whose calories per serving are missing', () => {
+    expect(servingLabel({ calories: 900, servings: 2, servingSize: null } as never)).toBe(
+      '1 serving = 450 cal',
+    );
+  });
+
   it('plans a week from the empty state', async () => {
     const api = fakeApi();
     await renderWithState(<WeekScreen />, { api });

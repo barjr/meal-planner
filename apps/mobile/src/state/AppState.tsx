@@ -53,6 +53,21 @@ export function reducer(state: State, action: Action): State {
 
 const STORAGE_KEY = 'meal-planner/state/v1';
 
+/**
+ * Whether a saved plan has the shape this version of the app shows. Plans saved by an
+ * older version (before one serving each, with no per-serving calories) are dropped
+ * on load, so the week screen asks to plan again instead of crashing.
+ */
+export function isCurrentPlan(plan: unknown): plan is PlanResponse {
+  const p = plan as PlanResponse | null;
+  return (
+    !!p?.plan &&
+    Array.isArray(p.plan.meals) &&
+    p.plan.meals.every((m) => typeof m.caloriesPerServing === 'number') &&
+    Array.isArray(p.plan.shoppingList?.sections)
+  );
+}
+
 interface AppContextValue {
   state: State;
   api: Api;
@@ -88,7 +103,11 @@ export function AppStateProvider({
     AsyncStorage.getItem(STORAGE_KEY)
       .then((raw) => {
         const saved = raw ? (JSON.parse(raw) as Partial<State>) : {};
-        dispatch({ type: 'loaded', profile: saved.profile ?? null, plan: saved.plan ?? null });
+        dispatch({
+          type: 'loaded',
+          profile: saved.profile ?? null,
+          plan: isCurrentPlan(saved.plan) ? saved.plan : null,
+        });
       })
       .catch(() => dispatch({ type: 'loaded', profile: null, plan: null }));
   }, [state.loaded]);

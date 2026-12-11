@@ -24,9 +24,21 @@ const MEAL_LABELS: Record<MealType, string> = {
   dinner: 'Dinner',
 };
 
-/** "1 serving = 440 cal · 3 tacos": what each person eats at this meal. */
-export function servingLabel(meal: Pick<Meal, 'caloriesPerServing' | 'servingSize'>): string {
-  const cal = `1 serving = ${meal.caloriesPerServing.toLocaleString('en-US')} cal`;
+/**
+ * "1 serving = 440 cal · 3 tacos": what each person eats at this meal. Falls back to
+ * calories ÷ servings for a plan from an API that predates per-serving calories.
+ */
+export function servingLabel(
+  meal: Pick<Meal, 'caloriesPerServing' | 'servingSize' | 'calories' | 'servings'>,
+): string {
+  const perServing =
+    typeof meal.caloriesPerServing === 'number'
+      ? meal.caloriesPerServing
+      : meal.servings > 0
+        ? Math.round(meal.calories / meal.servings)
+        : null;
+  const cal =
+    perServing === null ? '1 serving' : `1 serving = ${perServing.toLocaleString('en-US')} cal`;
   return meal.servingSize ? `${cal} · ${meal.servingSize}` : cal;
 }
 
