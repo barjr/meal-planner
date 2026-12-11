@@ -1,5 +1,5 @@
 import { Pressable, StyleSheet, Text } from 'react-native';
-import { colors, space } from '../theme';
+import { colors, fonts, radius, space } from '../theme';
 
 export function Chip({
   label,
@@ -16,7 +16,12 @@ export function Chip({
       accessibilityState={{ checked: selected }}
       accessibilityLabel={label}
       onPress={onPress}
-      style={[styles.chip, selected && styles.selected]}
+      hitSlop={4}
+      style={({ pressed }) => [
+        styles.chip,
+        selected && styles.selected,
+        pressed && !selected && { backgroundColor: colors.surfaceMuted },
+      ]}
     >
       <Text style={[styles.label, selected && styles.selectedLabel]}>{label}</Text>
     </Pressable>
@@ -25,14 +30,15 @@ export function Chip({
 
 const styles = StyleSheet.create({
   chip: {
+    minHeight: 36,
+    justifyContent: 'center',
     borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 16,
-    paddingVertical: space.xs + 2,
-    paddingHorizontal: space.md,
+    borderColor: colors.borderStrong,
+    borderRadius: radius.pill,
+    paddingHorizontal: space.md + 2,
     backgroundColor: colors.surface,
   },
-  selected: { backgroundColor: colors.primary, borderColor: colors.primary },
-  label: { color: colors.text, fontSize: 14 },
-  selectedLabel: { color: colors.primaryText },
+  selected: { backgroundColor: colors.primarySoft, borderColor: colors.primary },
+  label: { fontFamily: fonts.medium, color: colors.text, fontSize: 14 },
+  selectedLabel: { color: colors.primaryPressed },
 });
