@@ -7,6 +7,7 @@ import type {
   PlanRequest,
   PlanResponse,
   Recipe,
+  RecipeSummary,
   Selection,
   Store,
   SwapOption,
@@ -63,6 +64,9 @@ export function createApi(baseUrl: string = apiBaseUrl(), fetchFn: FetchFn = fet
       request<{ stores: Store[] }>(`/stores?zip=${encodeURIComponent(zip)}&limit=10`).then(
         (r) => r.stores,
       ),
+    /** The hand-curated Trending collection. */
+    listTrending: () =>
+      request<{ recipes: RecipeSummary[] }>('/recipes?trending=true').then((r) => r.recipes),
     getRecipe: (id: string) =>
       request<{ recipe: Recipe }>(`/recipes/${encodeURIComponent(id)}`).then((r) => r.recipe),
     createPlan: (req: PlanRequest) => post<PlanResponse>('/plans', req),

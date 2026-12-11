@@ -1,0 +1,39 @@
+# Render Blueprint for the API: https://render.com/docs/blueprint-spec
+# The database is a free Neon Postgres (Render's free Postgres is deleted after 30 days).
+# Secrets are marked `sync: false`: Render asks for them when the Blueprint is created,
+# and they never live in this repository. See docs/deploy.md.
+services:
+  - type: web
+    name: meal-planner-api
+    runtime: node
+    plan: free
+    branch: main
+    buildCommand: >-
+      corepack enable &&
+      pnpm install --frozen-lockfile &&
+      pnpm --filter @meal-planner/core --filter @meal-planner/api build
+    # Applies new migrations and refreshes the curated recipes, then serves.
+    startCommand: pnpm --filter @meal-planner/api start:deploy
+    healthCheckPath: /health
+    autoDeploy: true
+    buildFilter:
+      paths:
+        - apps/api/**
+        - packages/core/**
+        - pnpm-lock.yaml
+        - render.yaml
+    envVars:
+      - key: NODE_VERSION
+        value: '22'
+      - key: KROGER_MODE
+        value: mock
+      - key: DATABASE_URL
+        sync: false
+      - key: KROGER_CLIENT_ID
+        sync: false
+      - key: KROGER_CLIENT_SECRET
+        sync: false
+      - key: KROGER_REDIRECT_URI
+        sync: false
+      - key: SPOONACULAR_API_KEY
+        sync: false

@@ -104,6 +104,38 @@ describe('DiscoverScreen', () => {
     expect(await screen.findByText('Recipe discovery is not set up yet.')).toBeTruthy();
   });
 
+  it('shows the Trending collection before a search and opens a recipe', async () => {
+    const api = fakeApi({
+      listTrending: jest.fn().mockResolvedValue([
+        {
+          id: 'black-bean-tacos',
+          name: 'Black bean tacos',
+          mealType: 'dinner',
+          servings: 4,
+          servingSize: '2 tacos',
+          calories: 480,
+          prepMinutes: 20,
+          dietTags: ['vegan'],
+          isTrending: true,
+          creatorHandle: '@cheapeats',
+        },
+      ]),
+    });
+    await renderWithState(<DiscoverScreen />, { api });
+    expect(await screen.findByText('Trending on TikTok')).toBeTruthy();
+    expect(screen.getByText('by @cheapeats · 480 cal a serving')).toBeTruthy();
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Open Black bean tacos by @cheapeats' }),
+    );
+    expect(router.push).toHaveBeenCalledWith('/recipe/black-bean-tacos');
+  });
+
+  it('hides the Trending collection while it is empty', async () => {
+    await renderWithState(<DiscoverScreen />);
+    await screen.findByText('Saved recipes');
+    expect(screen.queryByText('Trending on TikTok')).toBeNull();
+  });
+
   it('links back to spoonacular', async () => {
     const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
     await renderWithState(<DiscoverScreen />);

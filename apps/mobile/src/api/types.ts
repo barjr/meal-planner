@@ -102,6 +102,20 @@ export interface SwapOption {
   isCurrent: boolean;
 }
 
+/** A recipe in a list, e.g. the Trending collection. */
+export interface RecipeSummary {
+  id: string;
+  name: string;
+  mealType: MealType;
+  servings: number;
+  servingSize: string | null;
+  calories: number;
+  prepMinutes: number;
+  dietTags: DietTag[];
+  isTrending: boolean;
+  creatorHandle: string | null;
+}
+
 export interface Recipe {
   id: string;
   name: string;

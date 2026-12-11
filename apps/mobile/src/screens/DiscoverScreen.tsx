@@ -15,6 +15,7 @@ import {
   View,
 } from 'react-native';
 import type { DiscoverSummary } from '../api/types';
+import { TrendingRecipes } from '../components/TrendingRecipes';
 import { Banner, Button } from '../components/ui';
 import { useApp } from '../state/AppState';
 import { useFavorites } from '../state/favorites';
@@ -182,6 +183,7 @@ export function DiscoverScreen() {
             disabled={query.trim().length < 2}
           />
           {error && <Banner tone="danger">{error}</Banner>}
+          {!results && <TrendingRecipes />}
           <Text style={text.overline}>
             {results ? `${total.toLocaleString('en-US')} recipes found` : 'Saved recipes'}
           </Text>

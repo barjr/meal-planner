@@ -7,8 +7,8 @@ Postgres integration tests, which need `TEST_DATABASE_URL`.
 | Package                                                 | Tests   | Lines     | Statements | Branches  | Functions |
 | ------------------------------------------------------- | ------- | --------- | ---------- | --------- | --------- |
 | `packages/core` (Planner, cost model, diet rules)       | 83      | 100.0%    | 99.3%      | 96.7%     | 97.6%     |
-| `apps/api` (API, price cache, Kroger client, seed data) | 223     | 95.2%     | 94.6%      | 81.3%     | 93.6%     |
-| `apps/mobile` (Mobile screens and state)                | 53      | 94.4%     | 92.1%      | 83.7%     | 89.4%     |
-| **All**                                                 | **359** | **96.7%** | **95.7%**  | **85.9%** | **93.0%** |
+| `apps/api` (API, price cache, Kroger client, seed data) | 274     | 96.8%     | 94.7%      | 83.6%     | 96.2%     |
+| `apps/mobile` (Mobile screens and state)                | 105     | 95.0%     | 92.6%      | 84.4%     | 88.8%     |
+| **All**                                                 | **462** | **96.8%** | **94.9%**  | **85.6%** | **92.8%** |
 
-17 test files, 0 failing.
+25 test files, 0 failing.
