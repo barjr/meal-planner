@@ -4,9 +4,9 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Selection, SwapOption } from '../api/types';
 import { TotalsBar } from '../components/TotalsBar';
-import { Banner } from '../components/ui';
+import { Badge, Banner } from '../components/ui';
 import { useApp } from '../state/AppState';
-import { colors, DAY_NAMES, space, text } from '../theme';
+import { colors, DAY_NAMES, fonts, radius, space, text } from '../theme';
 
 export function withSwap(
   selection: Selection,
@@ -76,6 +76,8 @@ export function SwapScreen() {
   }
 
   const shown = preview ?? options?.find((o) => o.isCurrent) ?? null;
+  const currentLeft =
+    options?.find((o) => o.isCurrent)?.budgetLeftCents ?? current.plan.budgetLeftCents;
   return (
     // Totals stay pinned at the top; automatic insets keep the list below the header.
     <FlatList
@@ -90,6 +92,7 @@ export function SwapScreen() {
             budgetLeftCents={shown?.budgetLeftCents ?? current.plan.budgetLeftCents}
             caloriesPlanned={shown?.caloriesPlanned ?? current.plan.caloriesPlanned}
             calorieTarget={current.plan.calorieTarget}
+            compareToCents={preview && !preview.isCurrent ? currentLeft : undefined}
           />
           <Text style={[text.muted, styles.caption]}>
             {DAY_NAMES[day]} {meal}. Tap a recipe to see the new totals, tap again to swap.
@@ -102,9 +105,11 @@ export function SwapScreen() {
         </View>
       }
       ListEmptyComponent={
-        !options && !error ? <ActivityIndicator style={{ marginTop: space.xl }} /> : undefined
+        !options && !error ? (
+          <ActivityIndicator color={colors.primary} style={{ marginTop: space.xl }} />
+        ) : undefined
       }
-      contentContainerStyle={{ paddingBottom: space.xl * 2 }}
+      contentContainerStyle={{ paddingBottom: space.xxl * 2 }}
       renderItem={({ item }) => {
         const selected = preview?.recipeId === item.recipeId;
         return (
@@ -113,29 +118,36 @@ export function SwapScreen() {
             accessibilityLabel={`${item.name}${item.isCurrent ? ', current choice' : ''}${item.overBudget ? ', over budget' : ''}`}
             accessibilityState={{ selected }}
             onPress={() => (selected ? choose(item) : setPreview(item))}
-            style={[styles.option, selected && styles.selected, item.overBudget && styles.over]}
+            style={({ pressed }) => [
+              styles.option,
+              item.overBudget && styles.over,
+              selected && styles.selected,
+              pressed && !selected && { opacity: 0.85 },
+            ]}
           >
-            <View style={{ flex: 1 }}>
-              <Text style={text.body}>
-                {item.name}
-                {item.isCurrent ? ' (current)' : ''}
-              </Text>
-              <Text style={item.overBudget ? text.danger : text.muted}>
+            <View style={styles.optionText}>
+              <View style={styles.nameRow}>
+                <Text style={styles.name}>{item.name}</Text>
+                {item.isCurrent && <Badge label="Current" />}
+              </View>
+              <Text style={item.overBudget ? styles.overText : text.muted}>
                 {item.overBudget
                   ? `Over budget by ${formatCents(-item.budgetLeftCents)}`
                   : `${formatCents(item.budgetLeftCents)} left`}
                 {' · '}
                 {Math.round(item.caloriesPlanned).toLocaleString('en-US')} cal planned
               </Text>
+              {selected && !item.isCurrent && <Text style={styles.hint}>Tap again to swap</Text>}
             </View>
             {saving === item.recipeId ? (
-              <ActivityIndicator />
+              <ActivityIndicator color={colors.primary} />
             ) : (
               <Pressable
                 accessibilityRole="link"
                 accessibilityLabel={`View ${item.name} recipe`}
                 onPress={() => router.push(`/recipe/${item.recipeId}`)}
                 hitSlop={8}
+                style={styles.linkButton}
               >
                 <Text style={styles.link}>Recipe</Text>
               </Pressable>
@@ -149,20 +161,32 @@ export function SwapScreen() {
 
 const styles = StyleSheet.create({
   page: { padding: space.lg },
-  caption: { paddingHorizontal: space.lg, paddingVertical: space.sm },
+  caption: { paddingHorizontal: space.lg + 4, paddingVertical: space.sm },
   option: {
     marginHorizontal: space.lg,
-    marginTop: space.sm,
+    marginTop: space.sm + 2,
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.md,
-    padding: space.md,
-    borderRadius: 10,
+    padding: space.md + 2,
+    borderRadius: radius.lg,
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
   },
-  selected: { borderColor: colors.primary, borderWidth: 2 },
-  over: { backgroundColor: colors.dangerSurface },
-  link: { color: colors.primary, fontWeight: '600' },
+  over: { backgroundColor: colors.warningSurface, borderColor: colors.warningBorder },
+  selected: { borderColor: colors.primary, borderWidth: 2, padding: space.md + 1 },
+  optionText: { flex: 1, gap: 4 },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, flexWrap: 'wrap' },
+  name: { fontFamily: fonts.semibold, fontSize: 15, color: colors.text },
+  overText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.warning },
+  hint: { fontFamily: fonts.semibold, fontSize: 12, color: colors.primary },
+  linkButton: {
+    minHeight: 36,
+    justifyContent: 'center',
+    paddingHorizontal: space.md,
+    borderRadius: radius.pill,
+    backgroundColor: colors.primarySoft,
+  },
+  link: { fontFamily: fonts.semibold, fontSize: 13, color: colors.primaryPressed },
 });

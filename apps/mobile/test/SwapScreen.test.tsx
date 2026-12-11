@@ -61,6 +61,7 @@ describe('SwapScreen', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Black bean tacos' }));
     expect(screen.getByTestId('budget-left')).toHaveTextContent('$16.00');
     expect(screen.getByTestId('calories-planned')).toHaveTextContent('24,800');
+    expect(screen.getByText('+$6.00 vs. now')).toBeTruthy();
   });
 
   it('swaps on the second tap and goes back', async () => {
