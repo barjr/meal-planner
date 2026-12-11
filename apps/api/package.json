@@ -13,7 +13,8 @@
     "db:migrate": "tsx src/db/migrate.ts",
     "db:seed": "tsx seed/seed.ts",
     "kroger:map": "tsx scripts/map-products.ts",
-    "recipes:coverage": "tsx scripts/diet-coverage.ts"
+    "recipes:coverage": "tsx scripts/diet-coverage.ts",
+    "benchmark": "tsx scripts/benchmark.ts"
   },
   "dependencies": {
     "@meal-planner/core": "workspace:*",

@@ -30,7 +30,7 @@ export const DEFAULT_OPTIONS: PlannerOptions = {
     caloriePerPct: 3,
     wastePerDollar: 1,
     spendPerPct: 0.2,
-    breakfastRepeat: 0.75,
+    breakfastRepeat: 1.5,
     lunchRepeat: 2,
     dinnerRepeat: 25,
     leftoverLunch: 0.5,
