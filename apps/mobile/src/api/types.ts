@@ -133,3 +133,14 @@ export interface DiscoverRecipe extends DiscoverSummary {
   sourceUrl: string | null;
   diets: string[];
 }
+
+/** What happened when the shopping list was sent to the Kroger cart. */
+export interface CartResult {
+  /** Products added. */
+  added: number;
+  /** Packages added across those products. */
+  packages: number;
+  skipped: Array<{ productId: string; name: string | null; reason: string }>;
+  modality: 'PICKUP' | 'DELIVERY';
+  cartUrl: string;
+}

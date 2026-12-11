@@ -6,6 +6,8 @@ import { PgPriceCache } from './prices/priceCache';
 import { PriceService } from './prices/priceService';
 import { ProductRepo } from './products/productRepo';
 import { SpoonacularClient } from './discover/spoonacular';
+import { PgSessionStore } from './cart/sessions';
+import { LiveKrogerCustomerClient, MockKrogerCustomerClient } from './kroger/customer';
 import { DbRecipeSource } from './recipes/dbRecipeSource';
 import { seedProducts } from './seed-data';
 
@@ -31,6 +33,17 @@ const app = createApp({
   products,
   krogerMode: config.KROGER_MODE,
   discover: new SpoonacularClient(config.SPOONACULAR_API_KEY),
+  cart: {
+    customer: live
+      ? new LiveKrogerCustomerClient({
+          clientId: config.KROGER_CLIENT_ID!,
+          clientSecret: config.KROGER_CLIENT_SECRET!,
+          baseUrl: config.KROGER_BASE_URL,
+        })
+      : new MockKrogerCustomerClient(),
+    sessions: new PgSessionStore(pool),
+    redirectUri: config.KROGER_REDIRECT_URI ?? `http://localhost:${config.PORT}/kroger/callback`,
+  },
 });
 
 app.listen(config.PORT, () => {

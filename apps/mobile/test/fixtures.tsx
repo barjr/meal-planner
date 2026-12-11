@@ -170,6 +170,18 @@ export function fakeApi(overrides: Partial<Api> = {}): jest.Mocked<Api> {
     swapOptions: jest.fn().mockResolvedValue([]),
     searchRecipes: jest.fn().mockResolvedValue({ results: [], total: 0, offset: 0 }),
     getDiscoverRecipe: jest.fn(),
+    krogerConnectUrl: jest.fn(
+      (returnTo: string) => `http://api/kroger/connect?returnTo=${returnTo}`,
+    ),
+    exchangeKrogerCode: jest.fn().mockResolvedValue('session-1'),
+    signOutKroger: jest.fn().mockResolvedValue(undefined),
+    addToCart: jest.fn().mockResolvedValue({
+      added: 2,
+      packages: 3,
+      skipped: [],
+      modality: 'PICKUP',
+      cartUrl: 'https://www.kroger.com/cart',
+    }),
     ...overrides,
   } as jest.Mocked<Api>;
 }
