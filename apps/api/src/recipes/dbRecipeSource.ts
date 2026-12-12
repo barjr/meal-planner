@@ -33,8 +33,6 @@ interface RecipeRow {
   ingredients: Array<{ productId: string; quantity: number; display: string }>;
 }
 
-type FullRecipe = SourcedRecipe;
-
 /** Recipes stored in our own Postgres database: the curated set and the user's own. */
 export class DbRecipeSource implements RecipeSource {
   readonly name = 'database';
@@ -61,12 +59,12 @@ export class DbRecipeSource implements RecipeSource {
     }));
   }
 
-  async get(id: string): Promise<FullRecipe | null> {
+  async get(id: string): Promise<SourcedRecipe | null> {
     const [recipe] = await this.load('WHERE r.id = $1', [id]);
     return recipe ?? null;
   }
 
-  async getAll(query: RecipeQuery = {}): Promise<FullRecipe[]> {
+  async getAll(query: RecipeQuery = {}): Promise<SourcedRecipe[]> {
     const where: string[] = [];
     const params: unknown[] = [];
     if (query.mealType) {
@@ -83,7 +81,7 @@ export class DbRecipeSource implements RecipeSource {
     return recipes.filter((r) => diets.every((d) => r.dietTags.includes(d)));
   }
 
-  private async load(where: string, params: unknown[]): Promise<FullRecipe[]> {
+  private async load(where: string, params: unknown[]): Promise<SourcedRecipe[]> {
     const { rows } = await this.pool.query<RecipeRow>(
       `SELECT r.*,
               COALESCE(json_agg(json_build_object(
