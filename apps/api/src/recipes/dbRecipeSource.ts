@@ -1,13 +1,13 @@
-import {
-  recipeDietTags,
-  type DietTag,
-  type MealType,
-  type Product,
-  type Recipe,
-} from '@meal-planner/core';
+import { recipeDietTags, type MealType, type Product, type Recipe } from '@meal-planner/core';
 import type { Pool } from 'pg';
 import { ProductRepo } from '../products/productRepo';
-import type { RecipeQuery, RecipeSource, RecipeSummary } from './recipeSource';
+import type {
+  RecipeOrigin,
+  RecipeQuery,
+  RecipeSource,
+  RecipeSummary,
+  SourcedRecipe,
+} from './recipeSource';
 
 interface RecipeRow {
   id: string;
@@ -25,14 +25,19 @@ interface RecipeRow {
   creator_profile_url: string | null;
   creator_video_url: string | null;
   is_trending: boolean;
+  source: RecipeOrigin;
+  source_url: string | null;
+  source_site: string | null;
+  nutrition_estimated: boolean;
+  unpriced_ingredients: string[];
   ingredients: Array<{ productId: string; quantity: number; display: string }>;
 }
 
-type FullRecipe = Recipe & { dietTags: DietTag[] };
+type FullRecipe = SourcedRecipe;
 
-/** Recipes stored in our own Postgres database (the curated set). */
+/** Recipes stored in our own Postgres database: the curated set and the user's own. */
 export class DbRecipeSource implements RecipeSource {
-  readonly name = 'curated';
+  readonly name = 'database';
   private readonly products: ProductRepo;
 
   constructor(private readonly pool: Pool) {
@@ -52,6 +57,7 @@ export class DbRecipeSource implements RecipeSource {
       dietTags: r.dietTags,
       isTrending: r.isTrending,
       creatorHandle: r.creator?.handle ?? null,
+      origin: r.origin,
     }));
   }
 
@@ -68,6 +74,10 @@ export class DbRecipeSource implements RecipeSource {
       where.push(`r.meal_type = $${params.length}`);
     }
     if (query.trendingOnly) where.push('r.is_trending');
+    if (query.origin) {
+      params.push(query.origin);
+      where.push(`r.source = $${params.length}`);
+    }
     const recipes = await this.load(where.length ? `WHERE ${where.join(' AND ')}` : '', params);
     const diets = query.diets ?? [];
     return recipes.filter((r) => diets.every((d) => r.dietTags.includes(d)));
@@ -93,7 +103,17 @@ export class DbRecipeSource implements RecipeSource {
     );
     return rows.map((row) => {
       const recipe = rowToRecipe(row);
-      return { ...recipe, dietTags: recipeDietTags(recipe, products) };
+      return {
+        ...recipe,
+        dietTags: recipeDietTags(recipe, products),
+        origin: row.source,
+        link:
+          row.source_url && row.source_site
+            ? { url: row.source_url, siteName: row.source_site }
+            : null,
+        nutritionEstimated: row.nutrition_estimated,
+        unpricedIngredients: row.unpriced_ingredients,
+      };
     });
   }
 }

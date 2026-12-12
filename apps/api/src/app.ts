@@ -25,7 +25,12 @@ import { cartRouter, type CartDeps } from './cart/routes';
 import { KrogerApiError, type KrogerClient } from './kroger';
 import { loadStoreCatalog, type StoreCatalog } from './plans/plannerInput';
 import type { PriceService } from './prices/priceService';
-import type { RecipeSource } from './recipes/recipeSource';
+import { RECIPE_ORIGINS, type RecipeSource } from './recipes/recipeSource';
+import {
+  handleUserRecipeError,
+  userRecipesRouter,
+  type UserRecipeDeps,
+} from './userRecipes/routes';
 
 export interface AppDeps {
   kroger: KrogerClient;
@@ -37,6 +42,8 @@ export interface AppDeps {
   discover?: DiscoverSource;
   /** Kroger sign-in and add-to-cart; optional. */
   cart?: Pick<CartDeps, 'customer' | 'sessions' | 'redirectUri'>;
+  /** Adding recipes by hand or from a link; optional. */
+  userRecipes?: Pick<UserRecipeDeps, 'store' | 'foods' | 'fetchPage'>;
 }
 
 const csv = <T extends z.ZodTypeAny>(item: T) =>
@@ -62,6 +69,7 @@ const recipesQuery = z.object({
   mealType: z.enum(MEAL_TYPES).optional(),
   diets: csv(z.enum(DIET_TAGS)),
   trending: z.enum(['true', 'false']).optional(),
+  origin: z.enum(RECIPE_ORIGINS).optional(),
 });
 
 const locationId = z.string().min(1).max(32);
@@ -153,6 +161,7 @@ export function createApp(deps: AppDeps): express.Express {
         mealType: q.mealType,
         diets: q.diets as DietTag[],
         trendingOnly: q.trending === 'true',
+        origin: q.origin,
       });
       res.json({ recipes });
     }),
@@ -410,6 +419,17 @@ export function createApp(deps: AppDeps): express.Express {
       res.json({ recipe });
     }),
   );
+  if (deps.userRecipes) {
+    app.use(
+      userRecipesRouter({
+        ...deps.userRecipes,
+        recipes: deps.recipes,
+        prices: deps.prices,
+        products: deps.products,
+        kroger: deps.kroger,
+      }),
+    );
+  }
   if (deps.cart) {
     app.use(cartRouter({ ...deps.cart, products: deps.products, krogerMode: deps.krogerMode }));
   }
@@ -431,6 +451,7 @@ export function createApp(deps: AppDeps): express.Express {
     if (err instanceof SyntaxError && 'body' in (err as object)) {
       return res.status(400).json({ error: 'Request body must be valid JSON' });
     }
+    if (handleUserRecipeError(err, res)) return;
     if (err instanceof DiscoverNotConfiguredError) {
       return res.status(503).json({ error: 'Recipe discovery is not set up yet.' });
     }
