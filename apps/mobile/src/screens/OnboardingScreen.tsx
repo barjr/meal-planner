@@ -1,11 +1,12 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { DIET_TAGS, formatCents, type DietTag } from '@meal-planner/core';
 import { useRouter } from 'expo-router';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Member, PlanResponse, Store } from '../api/types';
 import { Chip } from '../components/Chip';
+import { FadeIn, GrowBar, staggerDelay } from '../components/motion';
 import { Banner, Button } from '../components/ui';
 import { loadKrogerSession } from '../state/krogerSession';
 import { SignInCancelled, signInToKroger } from '../state/krogerSignIn';
@@ -20,6 +21,10 @@ const BUDGET_PRESETS = [80, 100, 120, 150];
 const CAL_STEP = 100;
 const MIN_CAL = 500;
 const MAX_CAL = 6000;
+/** When a step's own content starts entering, after its title and text. */
+const CONTENT_DELAY = 120;
+/** Gap between a step's title and the text under it. */
+const STAGGER_TEXT = 50;
 
 /**
  * First-launch setup: welcome, who's eating, budget, Kroger store, pantry, then a
@@ -31,6 +36,14 @@ export function OnboardingScreen() {
   const insets = useSafeAreaInsets();
   const { state, api, updateOnboarding, finishOnboarding, skipOnboarding, setPlan } = useApp();
   const { step, draft } = state.onboarding ?? { step: 0, draft: state.profile };
+
+  // Steps slide in from the side you're heading towards: from the right going forward,
+  // from the left going back.
+  const previous = useRef(step);
+  const from: 'left' | 'right' = step < previous.current ? 'left' : 'right';
+  useEffect(() => {
+    previous.current = step;
+  }, [step]);
 
   const go = (next: number) => updateOnboarding({ step: next });
   const edit = (patch: Partial<Profile>) => updateOnboarding({ draft: { ...draft, ...patch } });
@@ -115,19 +128,27 @@ export function OnboardingScreen() {
         accessibilityValue={{ min: 0, max: LAST, now: step }}
       >
         {STEPS.map((s, i) => (
-          <View key={s} style={[styles.progressBar, i < step && styles.progressDone]} />
+          <View key={s} style={styles.progressBar}>
+            <GrowBar fill={i < step ? 1 : 0} style={styles.progressDone} />
+          </View>
         ))}
       </View>
 
+      {/* Keyed by step, so each step starts at the top and plays its entrance. */}
       <ScrollView
+        key={step}
         contentContainerStyle={[styles.content, { paddingBottom: 140 + insets.bottom }]}
         keyboardShouldPersistTaps="handled"
       >
         <View style={{ gap: space.xs + 2 }}>
-          <Text style={styles.title} accessibilityRole="header">
-            {screen.title}
-          </Text>
-          <Text style={styles.body}>{screen.body}</Text>
+          <FadeIn from={from} distance={24}>
+            <Text style={styles.title} accessibilityRole="header">
+              {screen.title}
+            </Text>
+          </FadeIn>
+          <FadeIn from={from} distance={24} delay={STAGGER_TEXT}>
+            <Text style={styles.body}>{screen.body}</Text>
+          </FadeIn>
         </View>
         {screen.ui}
       </ScrollView>
@@ -190,34 +211,38 @@ function Welcome({
       ]}
     >
       {/* An illustration of what the app makes, not real data. */}
-      <View
-        style={styles.preview}
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
-      >
-        <View style={styles.previewTop}>
-          <View>
-            <Text style={styles.previewLabel}>Budget left</Text>
-            <Text style={styles.previewValue}>$14.62</Text>
+      <FadeIn distance={20}>
+        <View
+          style={styles.preview}
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+        >
+          <View style={styles.previewTop}>
+            <View>
+              <Text style={styles.previewLabel}>Budget left</Text>
+              <Text style={styles.previewValue}>$14.62</Text>
+            </View>
+            <Text style={styles.previewPill}>Under budget</Text>
           </View>
-          <Text style={styles.previewPill}>Under budget</Text>
-        </View>
-        <View style={styles.previewTrack}>
-          <View style={styles.previewFill} />
-        </View>
-        {[
-          ['Mon dinner', 'Sheet-pan fajitas'],
-          ['Calories planned', '97% of target'],
-          ['Shopping list', '31 items'],
-        ].map(([k, v]) => (
-          <View key={k} style={styles.previewRow}>
-            <Text style={styles.previewLabel}>{k}</Text>
-            <Text style={styles.previewRowValue}>{v}</Text>
+          <View style={styles.previewTrack}>
+            <GrowBar fill={0.88} delay={250} duration={700} style={styles.previewFill} />
           </View>
-        ))}
-      </View>
+          {[
+            ['Mon dinner', 'Sheet-pan fajitas'],
+            ['Calories planned', '97% of target'],
+            ['Shopping list', '31 items'],
+          ].map(([k, v], i) => (
+            <FadeIn key={k} delay={staggerDelay(i, 300)}>
+              <View style={styles.previewRow}>
+                <Text style={styles.previewLabel}>{k}</Text>
+                <Text style={styles.previewRowValue}>{v}</Text>
+              </View>
+            </FadeIn>
+          ))}
+        </View>
+      </FadeIn>
 
-      <View style={{ gap: space.md }}>
+      <FadeIn delay={150} style={{ gap: space.md }}>
         <Text style={styles.hero} accessibilityRole="header">
           A week of meals that fits your budget
         </Text>
@@ -225,11 +250,11 @@ function Welcome({
           Tell us who's eating and what you can spend. We'll plan breakfast, lunch, dinner and
           snacks with live Kroger prices, and build your shopping list.
         </Text>
-      </View>
+      </FadeIn>
 
       <View style={{ flexGrow: 1 }} />
 
-      <View style={{ gap: space.md }}>
+      <FadeIn delay={260} style={{ gap: space.md }}>
         <Button label="Get started" onPress={onStart} />
         <Text style={[text.muted, { textAlign: 'center' }]}>
           Takes about a minute. You can change anything later.
@@ -237,7 +262,7 @@ function Welcome({
         <Pressable accessibilityRole="button" onPress={onSkip} hitSlop={8} style={styles.later}>
           <Text style={styles.skipText}>Set up later</Text>
         </Pressable>
-      </View>
+      </FadeIn>
     </ScrollView>
   );
 }
@@ -256,83 +281,89 @@ function PeopleStep({ draft, edit }: StepProps) {
   return (
     <View style={{ gap: space.md }}>
       {draft.members.map((m, i) => (
-        <View key={i} style={styles.card}>
-          <View style={styles.memberRow}>
-            <View style={styles.avatar}>
-              <Text style={styles.avatarText}>{(m.name.trim()[0] ?? '?').toUpperCase()}</Text>
-            </View>
-            <TextInput
-              accessibilityLabel={`Person ${i + 1} name`}
-              placeholder="Name"
-              placeholderTextColor={colors.subtle}
-              value={m.name}
-              onChangeText={(name) => setMember(i, { name })}
-              style={styles.nameInput}
-            />
-            {draft.members.length > 1 && (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`Remove ${m.name.trim() || `person ${i + 1}`}`}
-                onPress={() => edit({ members: draft.members.filter((_, j) => j !== i) })}
-                hitSlop={8}
-              >
-                <Ionicons name="close-circle" size={22} color={colors.subtle} />
-              </Pressable>
-            )}
-          </View>
-          <View style={styles.stepperRow}>
-            <Text style={text.muted}>Daily calories</Text>
-            <View style={styles.stepper}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`Fewer calories for ${m.name.trim() || `person ${i + 1}`}`}
-                onPress={() =>
-                  setMember(i, { dailyCalories: Math.max(MIN_CAL, m.dailyCalories - CAL_STEP) })
-                }
-                style={styles.stepperButton}
-              >
-                <Ionicons name="remove" size={18} color={colors.text} />
-              </Pressable>
-              <Text
-                style={styles.stepperValue}
-                accessibilityLabel={`${m.dailyCalories} calories a day`}
-              >
-                {m.dailyCalories.toLocaleString('en-US')}
-              </Text>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`More calories for ${m.name.trim() || `person ${i + 1}`}`}
-                onPress={() =>
-                  setMember(i, { dailyCalories: Math.min(MAX_CAL, m.dailyCalories + CAL_STEP) })
-                }
-                style={styles.stepperButton}
-              >
-                <Ionicons name="add" size={18} color={colors.text} />
-              </Pressable>
-            </View>
-          </View>
-          <View style={styles.chips}>
-            {DIET_TAGS.map((tag) => (
-              <Chip
-                key={tag}
-                label={DIET_LABELS[tag]}
-                selected={m.restrictions.includes(tag)}
-                onPress={() => setMember(i, { restrictions: toggle(m.restrictions, tag) })}
+        <FadeIn key={i} delay={staggerDelay(i, CONTENT_DELAY)}>
+          <View style={styles.card}>
+            <View style={styles.memberRow}>
+              <View style={styles.avatar}>
+                <Text style={styles.avatarText}>{(m.name.trim()[0] ?? '?').toUpperCase()}</Text>
+              </View>
+              <TextInput
+                accessibilityLabel={`Person ${i + 1} name`}
+                placeholder="Name"
+                placeholderTextColor={colors.subtle}
+                value={m.name}
+                onChangeText={(name) => setMember(i, { name })}
+                style={styles.nameInput}
               />
-            ))}
+              {draft.members.length > 1 && (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Remove ${m.name.trim() || `person ${i + 1}`}`}
+                  onPress={() => edit({ members: draft.members.filter((_, j) => j !== i) })}
+                  hitSlop={8}
+                >
+                  <Ionicons name="close-circle" size={22} color={colors.subtle} />
+                </Pressable>
+              )}
+            </View>
+            <View style={styles.stepperRow}>
+              <Text style={text.muted}>Daily calories</Text>
+              <View style={styles.stepper}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Fewer calories for ${m.name.trim() || `person ${i + 1}`}`}
+                  onPress={() =>
+                    setMember(i, { dailyCalories: Math.max(MIN_CAL, m.dailyCalories - CAL_STEP) })
+                  }
+                  style={styles.stepperButton}
+                >
+                  <Ionicons name="remove" size={18} color={colors.text} />
+                </Pressable>
+                <Text
+                  style={styles.stepperValue}
+                  accessibilityLabel={`${m.dailyCalories} calories a day`}
+                >
+                  {m.dailyCalories.toLocaleString('en-US')}
+                </Text>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`More calories for ${m.name.trim() || `person ${i + 1}`}`}
+                  onPress={() =>
+                    setMember(i, { dailyCalories: Math.min(MAX_CAL, m.dailyCalories + CAL_STEP) })
+                  }
+                  style={styles.stepperButton}
+                >
+                  <Ionicons name="add" size={18} color={colors.text} />
+                </Pressable>
+              </View>
+            </View>
+            <View style={styles.chips}>
+              {DIET_TAGS.map((tag) => (
+                <Chip
+                  key={tag}
+                  label={DIET_LABELS[tag]}
+                  selected={m.restrictions.includes(tag)}
+                  onPress={() => setMember(i, { restrictions: toggle(m.restrictions, tag) })}
+                />
+              ))}
+            </View>
           </View>
-        </View>
+        </FadeIn>
       ))}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Add person"
-        onPress={() =>
-          edit({ members: [...draft.members, { name: '', dailyCalories: 2000, restrictions: [] }] })
-        }
-        style={styles.addPerson}
-      >
-        <Text style={styles.addPersonText}>+ Add person</Text>
-      </Pressable>
+      <FadeIn delay={staggerDelay(draft.members.length, CONTENT_DELAY)}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Add person"
+          onPress={() =>
+            edit({
+              members: [...draft.members, { name: '', dailyCalories: 2000, restrictions: [] }],
+            })
+          }
+          style={styles.addPerson}
+        >
+          <Text style={styles.addPersonText}>+ Add person</Text>
+        </Pressable>
+      </FadeIn>
     </View>
   );
 }
@@ -350,7 +381,7 @@ function BudgetStep({ draft, edit }: StepProps) {
 
   return (
     <View style={{ gap: space.md }}>
-      <View style={[styles.card, styles.budgetCard]}>
+      <FadeIn delay={CONTENT_DELAY} style={[styles.card, styles.budgetCard]}>
         <Text style={text.overline}>Weekly grocery budget</Text>
         <View style={styles.budgetRow}>
           <Text style={styles.budgetDollar}>$</Text>
@@ -366,21 +397,22 @@ function BudgetStep({ draft, edit }: StepProps) {
         {draft.budgetCents > 0 && (
           <Text style={text.muted}>About {formatCents(Math.round(perDay))} per person per day</Text>
         )}
-      </View>
+      </FadeIn>
       <View style={styles.presets}>
-        {BUDGET_PRESETS.map((p) => {
+        {BUDGET_PRESETS.map((p, i) => {
           const on = draft.budgetCents === p * 100;
           return (
-            <Pressable
-              key={p}
-              accessibilityRole="button"
-              accessibilityLabel={`$${p} a week`}
-              accessibilityState={{ selected: on }}
-              onPress={() => change(String(p))}
-              style={[styles.preset, on && styles.presetOn]}
-            >
-              <Text style={[styles.presetText, on && { color: colors.surface }]}>${p}</Text>
-            </Pressable>
+            <FadeIn key={p} delay={staggerDelay(i, CONTENT_DELAY + 80)} style={{ flex: 1 }}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`$${p} a week`}
+                accessibilityState={{ selected: on }}
+                onPress={() => change(String(p))}
+                style={[styles.preset, on && styles.presetOn]}
+              >
+                <Text style={[styles.presetText, on && { color: colors.surface }]}>${p}</Text>
+              </Pressable>
+            </FadeIn>
           );
         })}
       </View>
@@ -394,6 +426,8 @@ function StoreStep({ draft, edit }: StepProps) {
   const [stores, setStores] = useState<Store[]>(draft.store ? [draft.store] : []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Counts searches, so a new set of results plays its entrance even for the same stores.
+  const [searches, setSearches] = useState(0);
 
   async function find() {
     if (!/^\d{5}$/.test(zip)) {
@@ -405,6 +439,7 @@ function StoreStep({ draft, edit }: StepProps) {
     try {
       const found = await api.findStores(zip);
       setStores(found);
+      setSearches((n) => n + 1);
       edit({ zip });
       if (found.length === 0) setError('No Kroger-family stores found near that ZIP.');
     } catch (err) {
@@ -416,7 +451,7 @@ function StoreStep({ draft, edit }: StepProps) {
 
   return (
     <View style={{ gap: space.md }}>
-      <View style={styles.zipRow}>
+      <FadeIn delay={CONTENT_DELAY} style={styles.zipRow}>
         <TextInput
           accessibilityLabel="ZIP code"
           placeholder="ZIP code"
@@ -431,30 +466,35 @@ function StoreStep({ draft, edit }: StepProps) {
         <View style={{ width: 110 }}>
           <Button label="Find stores" onPress={find} busy={busy} />
         </View>
-      </View>
-      {error && <Banner tone="danger">{error}</Banner>}
-      {stores.map((s) => {
+      </FadeIn>
+      {error && (
+        <FadeIn key={error}>
+          <Banner tone="danger">{error}</Banner>
+        </FadeIn>
+      )}
+      {stores.map((s, i) => {
         const on = draft.store?.locationId === s.locationId;
         return (
-          <Pressable
-            key={s.locationId}
-            accessibilityRole="radio"
-            accessibilityLabel={`${s.name}, ${s.address.line1}, ${s.address.city}`}
-            accessibilityState={{ checked: on }}
-            onPress={() => edit({ store: s, zip })}
-            style={[styles.card, styles.storeRow, on && styles.storeOn]}
-          >
-            <View style={[styles.iconTile, { backgroundColor: colors.infoSurface }]}>
-              <Ionicons name="location-outline" size={20} color={colors.info} />
-            </View>
-            <View style={{ flex: 1, gap: 2 }}>
-              <Text style={styles.rowTitle}>{s.name}</Text>
-              <Text style={text.muted}>
-                {s.address.line1}, {s.address.city}
-              </Text>
-            </View>
-            <View style={[styles.radio, on && styles.radioOn]} />
-          </Pressable>
+          <FadeIn key={`${searches}-${s.locationId}`} delay={staggerDelay(i, CONTENT_DELAY)}>
+            <Pressable
+              accessibilityRole="radio"
+              accessibilityLabel={`${s.name}, ${s.address.line1}, ${s.address.city}`}
+              accessibilityState={{ checked: on }}
+              onPress={() => edit({ store: s, zip })}
+              style={[styles.card, styles.storeRow, on && styles.storeOn]}
+            >
+              <View style={[styles.iconTile, { backgroundColor: colors.infoSurface }]}>
+                <Ionicons name="location-outline" size={20} color={colors.info} />
+              </View>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={styles.rowTitle}>{s.name}</Text>
+                <Text style={text.muted}>
+                  {s.address.line1}, {s.address.city}
+                </Text>
+              </View>
+              <View style={[styles.radio, on && styles.radioOn]} />
+            </Pressable>
+          </FadeIn>
         );
       })}
     </View>
@@ -490,20 +530,24 @@ function PantryStep({ draft, edit }: StepProps) {
   return (
     <View style={{ gap: space.lg }}>
       <View style={styles.chips}>
-        {STAPLES.map(([id, label]) => (
-          <Chip
-            key={id}
-            label={label}
-            selected={owned.includes(id)}
-            onPress={() =>
-              edit({
-                ownedStaples: owned.includes(id) ? owned.filter((x) => x !== id) : [...owned, id],
-              })
-            }
-          />
+        {STAPLES.map(([id, label], i) => (
+          <FadeIn key={id} delay={staggerDelay(i, CONTENT_DELAY)} distance={8}>
+            <Chip
+              label={label}
+              selected={owned.includes(id)}
+              onPress={() =>
+                edit({
+                  ownedStaples: owned.includes(id) ? owned.filter((x) => x !== id) : [...owned, id],
+                })
+              }
+            />
+          </FadeIn>
         ))}
       </View>
-      <View style={[styles.card, styles.storeRow]}>
+      <FadeIn
+        delay={staggerDelay(STAPLES.length, CONTENT_DELAY + 60)}
+        style={[styles.card, styles.storeRow]}
+      >
         <View style={[styles.iconTile, { backgroundColor: colors.text }]}>
           <Ionicons name="cart-outline" size={20} color={colors.surface} />
         </View>
@@ -518,14 +562,20 @@ function PantryStep({ draft, edit }: StepProps) {
           </Text>
         </View>
         {connected ? (
-          <Ionicons name="checkmark-circle" size={24} color={colors.primary} />
+          <FadeIn distance={6}>
+            <Ionicons name="checkmark-circle" size={24} color={colors.primary} />
+          </FadeIn>
         ) : (
           <View style={{ width: 96 }}>
             <Button label="Connect" variant="secondary" onPress={connect} busy={busy} />
           </View>
         )}
-      </View>
-      {error && <Banner tone="danger">{error}</Banner>}
+      </FadeIn>
+      {error && (
+        <FadeIn key={error}>
+          <Banner tone="danger">{error}</Banner>
+        </FadeIn>
+      )}
     </View>
   );
 }
@@ -557,31 +607,32 @@ function ReadyStep({ draft, onEdit }: { draft: Profile; onEdit(step: number): vo
     <View style={{ gap: space.md }}>
       <View style={[styles.card, { padding: 0, gap: 0, overflow: 'hidden' }]}>
         {rows.map(([label, value, step, missing], i) => (
-          <Pressable
-            key={label}
-            accessibilityRole="button"
-            accessibilityLabel={`${label}: ${value}. Change`}
-            onPress={() => onEdit(step)}
-            style={[styles.summaryRow, i > 0 && styles.divider]}
-          >
-            <Text style={[text.muted, { width: 72 }]}>{label}</Text>
-            <Text
-              style={[styles.rowTitle, { flex: 1 }, missing && { color: colors.warning }]}
-              numberOfLines={1}
+          <FadeIn key={label} delay={staggerDelay(i, CONTENT_DELAY)} distance={8}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`${label}: ${value}. Change`}
+              onPress={() => onEdit(step)}
+              style={[styles.summaryRow, i > 0 && styles.divider]}
             >
-              {value}
-            </Text>
-            <Ionicons name="chevron-forward" size={16} color={colors.subtle} />
-          </Pressable>
+              <Text style={[text.muted, { width: 72 }]}>{label}</Text>
+              <Text
+                style={[styles.rowTitle, { flex: 1 }, missing && { color: colors.warning }]}
+                numberOfLines={1}
+              >
+                {value}
+              </Text>
+              <Ionicons name="chevron-forward" size={16} color={colors.subtle} />
+            </Pressable>
+          </FadeIn>
         ))}
       </View>
-      <View style={styles.pitch}>
+      <FadeIn delay={staggerDelay(rows.length, CONTENT_DELAY + 60)} style={styles.pitch}>
         <Ionicons name="sparkles-outline" size={20} color={colors.inkAccent} />
         <Text style={styles.pitchText}>
           We'll pick 21 meals and daily snacks that stay under budget and land close to everyone's
           calories.
         </Text>
-      </View>
+      </FadeIn>
     </View>
   );
 }
@@ -664,7 +715,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.lg + 4,
     paddingTop: space.lg,
   },
-  progressBar: { flex: 1, height: 4, borderRadius: 2, backgroundColor: colors.borderStrong },
+  progressBar: {
+    flex: 1,
+    height: 4,
+    borderRadius: 2,
+    overflow: 'hidden',
+    backgroundColor: colors.borderStrong,
+  },
   progressDone: { backgroundColor: colors.primary },
   content: { paddingHorizontal: space.lg + 4, paddingTop: space.xl, gap: space.xl },
   title: {
@@ -718,7 +775,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.inkTrack,
     overflow: 'hidden',
   },
-  previewFill: { width: '88%', height: '100%', backgroundColor: colors.inkBar },
+  previewFill: { backgroundColor: colors.inkBar },
   previewRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -801,7 +858,6 @@ const styles = StyleSheet.create({
   },
   presets: { flexDirection: 'row', gap: space.sm },
   preset: {
-    flex: 1,
     minHeight: 46,
     borderRadius: radius.md,
     borderWidth: 1,

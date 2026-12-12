@@ -1,6 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import {
-  AccessibilityInfo,
   Animated,
   Easing,
   StyleSheet,
@@ -9,6 +8,7 @@ import {
   type StyleProp,
   type TextStyle,
 } from 'react-native';
+import { useReduceMotion } from './motion';
 
 const DIGITS = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
 export const ODOMETER_DURATION_MS = 550;
@@ -114,23 +114,6 @@ function DigitColumn({
       </Animated.View>
     </View>
   );
-}
-
-/** Follows the system Reduce Motion setting, including changes while the app is open. */
-function useReduceMotion(): boolean {
-  const [reduce, setReduce] = useState(false);
-  useEffect(() => {
-    let mounted = true;
-    AccessibilityInfo.isReduceMotionEnabled()
-      .then((on) => mounted && setReduce(on))
-      .catch(() => {});
-    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduce);
-    return () => {
-      mounted = false;
-      sub.remove();
-    };
-  }, []);
-  return reduce;
 }
 
 const styles = StyleSheet.create({
