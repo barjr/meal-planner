@@ -152,6 +152,7 @@ function getOnce(url: URL, opts: Required<Omit<SafeFetchOptions, 'get'>>) {
         method: 'GET',
         lookup: net.isIP(host) ? undefined : publicOnlyLookup(opts.lookup),
         headers: {
+          // A plain, honest client name; no contact details.
           'User-Agent': 'MealPlannerRecipeImport/1.0 (single page, user requested)',
           Accept: 'text/html,application/xhtml+xml',
           'Accept-Encoding': 'identity',

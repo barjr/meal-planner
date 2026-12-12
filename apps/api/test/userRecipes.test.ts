@@ -491,13 +491,16 @@ describe('buildIngredients', () => {
   };
 
   it('reports a line it cannot name instead of skipping it', async () => {
+    const search = { find: jest.fn(finder.find) };
     const built = await buildIngredients(['2 (optional)', '1 cup water'], {
       priced,
-      finder,
+      finder: search,
       locationId: 'L1',
     });
     expect(built.unpriced).toEqual(['2 (optional)']);
     expect(built.matches.map((m) => m.skipped)).toEqual([false, true]);
+    expect(built.matches[0]).toMatchObject({ product: null, quantity: null });
+    expect(search.find).not.toHaveBeenCalled();
   });
 
   it('matches our products first, then searches Kroger, and reports the rest', async () => {
