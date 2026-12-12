@@ -56,6 +56,20 @@ describe('optionSummary', () => {
     );
   });
 
+  it('adds the change in protein when the household has goals', () => {
+    const withProtein = { ...now, proteinPlanned: 600 };
+    expect(
+      optionSummary({ ...base, budgetLeftCents: 1000, proteinPlanned: 640 }, withProtein),
+    ).toBe('Same cost · same calories · +40 g protein');
+    expect(
+      optionSummary({ ...base, budgetLeftCents: 1000, proteinPlanned: 590 }, withProtein),
+    ).toBe('Same cost · same calories · −10 g protein');
+    // Without goals there is nothing to compare against.
+    expect(optionSummary({ ...base, budgetLeftCents: 1000, proteinPlanned: 640 }, now)).toBe(
+      'Same cost · same calories',
+    );
+  });
+
   it('names the current choice', () => {
     expect(optionSummary({ ...base, isCurrent: true, budgetLeftCents: 1000 }, now)).toBe(
       'In your week now',
