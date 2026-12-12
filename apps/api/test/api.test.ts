@@ -167,56 +167,35 @@ describeDb('API (integration)', () => {
     });
   });
 
+  // Planning and costing logic is tested in storePlanner.test.ts without a database.
+  // These check the HTTP surface against Postgres: status codes and response shapes.
   describe('GET /recipes/:id/cost', () => {
-    it('costs a recipe in whole packages with staples', async () => {
+    it('costs a recipe at a store', async () => {
       const res = await request(app)
-        .get('/recipes/lentil-soup/cost?locationId=MOCK-001')
+        .get('/recipes/lentil-soup/cost?locationId=MOCK-001&servings=4')
         .expect(200);
-      const broth = res.body.lines.find(
-        (l: { productId: string }) => l.productId === 'vegetable-broth',
+      expect(res.body).toMatchObject({
+        recipeId: 'lentil-soup',
+        locationId: 'MOCK-001',
+        servings: 4,
+        totalCents: expect.any(Number),
+        unavailableProductIds: [],
+        pricesAsOf: expect.any(String),
+      });
+      expect(res.body.lines[0]).toEqual(
+        expect.objectContaining({ productId: expect.any(String), status: 'ok', stale: false }),
       );
-      expect(broth).toMatchObject({ packages: 2, lineTotalCents: 398 });
-      const salt = res.body.lines.find((l: { productId: string }) => l.productId === 'salt');
-      expect(salt).toMatchObject({ packages: 1, isStaple: true });
-      const sum = res.body.lines.reduce(
-        (s: number, l: { lineTotalCents: number }) => s + l.lineTotalCents,
-        0,
-      );
-      expect(res.body.totalCents).toBe(sum);
-      expect(res.body.unavailableProductIds).toEqual([]);
-      expect(res.body.pricesAsOf).toEqual(expect.any(String));
     });
 
-    it('scales to the requested servings', async () => {
-      const four = await request(app)
-        .get('/recipes/turkey-chili/cost?locationId=MOCK-001&servings=6')
-        .expect(200);
-      const twelve = await request(app)
-        .get('/recipes/turkey-chili/cost?locationId=MOCK-001&servings=12')
-        .expect(200);
-      const turkey = (body: { lines: Array<{ productId: string; packages: number }> }) =>
-        body.lines.find((l) => l.productId === 'ground-turkey')!.packages;
-      expect(turkey(four.body)).toBe(2);
-      expect(turkey(twelve.body)).toBe(4);
+    it('404s on an unknown recipe', async () => {
+      await request(app).get('/recipes/nope/cost?locationId=MOCK-001').expect(404);
     });
 
-    it('cooks with a substitute and flags what cannot be bought', async () => {
-      // At MOCK-002 avocados are out of stock with no substitute.
-      const res = await request(app)
-        .get('/recipes/black-bean-tacos/cost?locationId=MOCK-002')
-        .expect(200);
-      expect(res.body.unavailableProductIds).toEqual(['avocado']);
-
-      const kale = await request(app)
-        .get('/recipes/kale-quinoa-salad/cost?locationId=MOCK-002')
-        .expect(200);
-      const line = kale.body.lines.find(
-        (l: { productId: string }) => l.productId === 'spinach-baby',
-      );
-      expect(line).toMatchObject({ status: 'substituted', substitutesFor: 'kale-chopped' });
-      expect(line.lineTotalCents).toBeGreaterThan(0);
+    it('requires a location', async () => {
+      await request(app).get('/recipes/lentil-soup/cost').expect(400);
     });
   });
+
   describe('POST /plans', () => {
     const household = {
       locationId: 'MOCK-001',
@@ -228,208 +207,36 @@ describeDb('API (integration)', () => {
       seed: 3,
     };
 
-    it('plans a week within budget with a grouped shopping list', async () => {
+    it('plans a week from the database', async () => {
       const res = await request(app).post('/plans').send(household).expect(200);
-      const { plan, selection } = res.body;
-      expect(plan.meals).toHaveLength(28);
-      expect(plan.withinBudget).toBe(true);
-      expect(plan.costCents).toBeLessThanOrEqual(15000);
-      expect(plan.pricesAsOf).toEqual(expect.any(String));
-      const sectionTotal = plan.shoppingList.sections
-        .flatMap((s: { lines: Array<{ lineTotalCents: number }> }) => s.lines)
-        .reduce((sum: number, l: { lineTotalCents: number }) => sum + l.lineTotalCents, 0);
-      expect(sectionTotal).toBe(plan.costCents);
-      expect(new Set(selection.dinner).size).toBe(7);
-      // Snacks: whole servings per person, summed for the day.
-      const snacks = plan.members.reduce(
-        (n: number, m: { snacksPerDay: number }) => n + m.snacksPerDay,
-        0,
+      expect(Object.keys(res.body).sort()).toEqual(
+        ['excluded', 'plan', 'selection', 'stats', 'warnings'].sort(),
       );
-      for (const m of plan.meals.filter((x: { meal: string }) => x.meal === 'snack')) {
-        expect(m.servings).toBe(snacks);
-      }
-      // Everyone eats one serving; each meal says what a serving is and its calories.
-      for (const m of plan.meals.filter((x: { meal: string }) => x.meal !== 'snack')) {
-        expect(m.servings).toBe(2);
-        expect(m.servingSize).toEqual(expect.any(String));
-        expect(m.calories).toBe(m.caloriesPerServing * 2);
-      }
-      // Alex is vegetarian, so no meat anywhere.
-      const recipes = await request(app).get('/recipes?diets=vegetarian');
-      const vegetarian = new Set(recipes.body.recipes.map((r: { id: string }) => r.id));
-      for (const meal of plan.meals) expect(vegetarian.has(meal.recipeId)).toBe(true);
+      expect(res.body.plan.meals).toHaveLength(28);
+      expect(res.body.plan.withinBudget).toBe(true);
+      expect(res.body.plan.shoppingList.sections.length).toBeGreaterThan(0);
     });
 
-    it('evaluates a user-edited plan', async () => {
+    it('evaluates and offers swaps for an edited week', async () => {
       const { body } = await request(app).post('/plans').send(household).expect(200);
-      const edited = { ...body.selection, dinner: [...body.selection.dinner] };
       const options = await request(app)
         .post('/plans/swap-options')
-        .send({
-          ...household,
-          selection: body.selection,
-          slot: { day: 0, meal: 'dinner' },
-        })
+        .send({ ...household, selection: body.selection, slot: { day: 0, meal: 'dinner' } })
         .expect(200);
+      expect(options.body.slot).toEqual({ day: 0, meal: 'dinner' });
       const alternative = options.body.options.find((o: { isCurrent: boolean }) => !o.isCurrent);
+      const edited = { ...body.selection, dinner: [...body.selection.dinner] };
       edited.dinner[0] = alternative.recipeId;
       const ev = await request(app)
         .post('/plans/evaluate')
         .send({ ...household, selection: edited })
         .expect(200);
+      expect(ev.body.selection).toEqual(edited);
+      expect(ev.body.notPriced).toEqual([]);
       expect(ev.body.plan.budgetLeftCents).toBe(alternative.budgetLeftCents);
     });
 
-    it('gives back the cost of items marked on hand', async () => {
-      const { body } = await request(app).post('/plans').send(household).expect(200);
-      type Line = { productId: string; lineTotalCents: number | null; isStaple: boolean };
-      const lines: Line[] = body.plan.shoppingList.sections.flatMap(
-        (s: { lines: Line[] }) => s.lines,
-      );
-      const have = lines.find((l) => !l.isStaple && (l.lineTotalCents ?? 0) > 0)!;
-      const ev = await request(app)
-        .post('/plans/evaluate')
-        .send({ ...household, selection: body.selection, onHand: [have.productId] })
-        .expect(200);
-      expect(ev.body.plan.costCents).toBe(body.plan.costCents - have.lineTotalCents!);
-      expect(ev.body.plan.budgetLeftCents).toBe(body.plan.budgetLeftCents + have.lineTotalCents!);
-      expect(ev.body.plan.shoppingList.totalCents).toBe(
-        body.plan.shoppingList.totalCents - have.lineTotalCents!,
-      );
-    });
-
-    it('rejects a malformed on-hand list', async () => {
-      await request(app)
-        .post('/plans')
-        .send({ ...household, onHand: [''] })
-        .expect(400);
-    });
-
-    it('prices a Discover recipe added to the week', async () => {
-      const discover = {
-        search: jest.fn(),
-        get: jest.fn(),
-        getForPlanning: jest.fn(async () => ({
-          id: 715538,
-          title: 'Bruschetta pasta',
-          servings: 4,
-          nutrition: { calories: 650, proteinG: 20, carbsG: 90, fatG: 18 },
-          readyInMinutes: 35,
-          ingredients: [
-            {
-              name: 'penne',
-              original: '1 lb penne',
-              amount: 1,
-              unit: 'lb',
-              metric: { amount: 453.6, unit: 'g' },
-              aisle: 'Pasta and Rice',
-            },
-            {
-              name: 'roma tomatoes',
-              original: '4 roma tomatoes',
-              amount: 280,
-              unit: 'g',
-              metric: null,
-              aisle: 'Produce',
-            },
-            {
-              name: 'truffle',
-              original: '1 black truffle',
-              amount: 1,
-              unit: '',
-              metric: null,
-              aisle: null,
-            },
-          ],
-        })),
-      };
-      const withDiscover = createApp({
-        kroger,
-        recipes: new DbRecipeSource(pool),
-        prices: new PriceService({
-          kroger,
-          cache: new PgPriceCache(pool),
-          products: new ProductRepo(pool),
-          ttlHours: 24,
-          quoteKey: (p) => p.krogerProductId ?? p.id,
-        }),
-        products: new ProductRepo(pool),
-        krogerMode: 'mock',
-        discover,
-      });
-      const { body } = await request(withDiscover).post('/plans').send(household).expect(200);
-      const edited = { ...body.selection, dinner: [...body.selection.dinner] };
-      edited.dinner[2] = 'spoonacular:dinner:715538';
-      const ev = await request(withDiscover)
-        .post('/plans/evaluate')
-        .send({ ...household, selection: edited })
-        .expect(200);
-      const dinner = ev.body.plan.meals.find(
-        (m: { day: number; meal: string }) => m.day === 2 && m.meal === 'dinner',
-      );
-      expect(dinner).toMatchObject({
-        recipeId: 'spoonacular:dinner:715538',
-        name: 'Bruschetta pasta',
-        caloriesPerServing: 650,
-      });
-      const usedBy = ev.body.plan.shoppingList.sections
-        .flatMap((s: { lines: Array<{ productId: string; usedBy: string[] }> }) => s.lines)
-        .filter((l: { usedBy: string[] }) => l.usedBy.includes('spoonacular:dinner:715538'))
-        .map((l: { productId: string }) => l.productId);
-      expect(usedBy).toEqual(expect.arrayContaining(['penne', 'tomato-roma']));
-      expect(ev.body.notPriced).toEqual([
-        {
-          recipeId: 'spoonacular:dinner:715538',
-          name: 'Bruschetta pasta',
-          ingredients: ['truffle'],
-        },
-      ]);
-
-      // It's offered when swapping that slot, and the planner's errors use its title.
-      const options = await request(withDiscover)
-        .post('/plans/swap-options')
-        .send({ ...household, selection: edited, slot: { day: 2, meal: 'dinner' } })
-        .expect(200);
-      expect(options.body.options.find((o: { isCurrent: boolean }) => o.isCurrent).name).toBe(
-        'Bruschetta pasta',
-      );
-      const asLunch = { ...edited, lunch: [...edited.lunch] };
-      asLunch.lunch[3] = 'spoonacular:dinner:715538';
-      const wrong = await request(withDiscover)
-        .post('/plans/evaluate')
-        .send({ ...household, selection: asLunch })
-        .expect(422);
-      expect(wrong.body.error).toContain('"Bruschetta pasta"');
-    });
-
-    it('flags over-budget swaps rather than hiding them', async () => {
-      const { body } = await request(app).post('/plans').send(household).expect(200);
-      const tight = { ...household, budgetCents: body.plan.costCents };
-      const res = await request(app)
-        .post('/plans/swap-options')
-        .send({
-          ...tight,
-          selection: body.selection,
-          slot: { day: 1, meal: 'dinner' },
-        })
-        .expect(200);
-      expect(res.body.options.length).toBeGreaterThan(1);
-      expect(res.body.options.some((o: { overBudget: boolean }) => o.overBudget)).toBe(true);
-    });
-
-    it('cooks with substitutes at a store with gaps', async () => {
-      const res = await request(app)
-        .post('/plans')
-        .send({ ...household, locationId: 'MOCK-002' })
-        .expect(200);
-      const productIds = res.body.plan.shoppingList.sections.flatMap(
-        (s: { lines: Array<{ productId: string }> }) => s.lines.map((l) => l.productId),
-      );
-      expect(productIds).not.toContain('kale-chopped');
-      expect(productIds).not.toContain('avocado');
-    });
-
-    it('returns 422 for a plan that breaks a diet', async () => {
+    it('returns 422 with the recipe named for a plan that breaks a diet', async () => {
       const { body } = await request(app).post('/plans').send(household).expect(200);
       const edited = { ...body.selection, dinner: [...body.selection.dinner] };
       edited.dinner[0] = 'turkey-chili'; // Alex is vegetarian
@@ -437,7 +244,17 @@ describeDb('API (integration)', () => {
         .post('/plans/evaluate')
         .send({ ...household, selection: edited })
         .expect(422);
-      expect(res.body.error).toMatch(/doesn't fit/);
+      expect(res.body.error).toMatch(/^"Turkey bean chili" doesn't fit/);
+    });
+
+    it('returns 503 when a week uses Discover but it is not set up', async () => {
+      const { body } = await request(app).post('/plans').send(household).expect(200);
+      const edited = { ...body.selection, dinner: [...body.selection.dinner] };
+      edited.dinner[2] = 'spoonacular:dinner:715538';
+      await request(app)
+        .post('/plans/evaluate')
+        .send({ ...household, selection: edited })
+        .expect(503);
     });
 
     it('validates the request body', async () => {
@@ -448,6 +265,10 @@ describeDb('API (integration)', () => {
       await request(app)
         .post('/plans')
         .send({ ...household, budgetCents: -5 })
+        .expect(400);
+      await request(app)
+        .post('/plans')
+        .send({ ...household, onHand: [''] })
         .expect(400);
       await request(app)
         .post('/plans')
