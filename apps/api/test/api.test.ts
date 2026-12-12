@@ -280,6 +280,31 @@ describeDb('API (integration)', () => {
       expect(ev.body.plan.budgetLeftCents).toBe(alternative.budgetLeftCents);
     });
 
+    it('gives back the cost of items marked on hand', async () => {
+      const { body } = await request(app).post('/plans').send(household).expect(200);
+      type Line = { productId: string; lineTotalCents: number | null; isStaple: boolean };
+      const lines: Line[] = body.plan.shoppingList.sections.flatMap(
+        (s: { lines: Line[] }) => s.lines,
+      );
+      const have = lines.find((l) => !l.isStaple && (l.lineTotalCents ?? 0) > 0)!;
+      const ev = await request(app)
+        .post('/plans/evaluate')
+        .send({ ...household, selection: body.selection, onHand: [have.productId] })
+        .expect(200);
+      expect(ev.body.plan.costCents).toBe(body.plan.costCents - have.lineTotalCents!);
+      expect(ev.body.plan.budgetLeftCents).toBe(body.plan.budgetLeftCents + have.lineTotalCents!);
+      expect(ev.body.plan.shoppingList.totalCents).toBe(
+        body.plan.shoppingList.totalCents - have.lineTotalCents!,
+      );
+    });
+
+    it('rejects a malformed on-hand list', async () => {
+      await request(app)
+        .post('/plans')
+        .send({ ...household, onHand: [''] })
+        .expect(400);
+    });
+
     it('prices a Discover recipe added to the week', async () => {
       const discover = {
         search: jest.fn(),
