@@ -6,16 +6,17 @@ pure TypeScript with no I/O, so it runs the same on the server and in tests.
 
 ## The problem
 
-|                              | Treated as      | How                                                                                                                                                                                      |
-| ---------------------------- | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Weekly budget                | Hard constraint | Over-budget plans get 1,000 points per dollar over, so any plan within budget beats any plan over it.                                                                                    |
-| Calorie targets              | Target          | Everyone eats one serving of each meal plus 0–3 whole snack servings a day, sized to their own target of 90% of daily calories × 7. Error is penalised at 3 points per percentage point. |
-| Dietary restrictions         | Hard constraint | A recipe is only eligible if it suits every member. Diet tags come from ingredient allergens.                                                                                            |
-| No repeated dinners          | Hard constraint | Unless a diet leaves fewer than seven dinners; then repeats are allowed with a large penalty and a warning.                                                                              |
-| Ingredient overlap and waste | Preference      | Perishable food left in opened packages costs 1 point per dollar. Sharing a bag of spinach between two recipes lowers waste and cost.                                                    |
-| Variety                      | Preference      | 1.5 points per repeated breakfast, 2 per repeated lunch, 0.5 per repeated snack.                                                                                                         |
-| Leftover lunches             | Option          | A lunch can be the previous night's dinner, cooked as a double batch. 0.5 points each, so leftovers are used when they save money or waste.                                              |
-| Spending less                | Tie-breaker     | 0.2 points per percentage point of the budget spent.                                                                                                                                     |
+|                              | Treated as      | How                                                                                                                                                                                                              |
+| ---------------------------- | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Weekly budget                | Hard constraint | Over-budget plans get 1,000 points per dollar over, so any plan within budget beats any plan over it.                                                                                                            |
+| Calorie targets              | Target          | Everyone eats one serving of each meal plus 0–3 whole snack servings a day, sized to their own target of 90% of daily calories × 7. Error is penalised at 3 points per percentage point.                         |
+| Macro targets (optional)     | Target          | For people with a goal, the mean miss of protein, carbs and fat against their weekly targets is penalised at 2 points per percentage point, below calories. People without a goal are planned for calories only. |
+| Dietary restrictions         | Hard constraint | A recipe is only eligible if it suits every member. Diet tags come from ingredient allergens.                                                                                                                    |
+| No repeated dinners          | Hard constraint | Unless a diet leaves fewer than seven dinners; then repeats are allowed with a large penalty and a warning.                                                                                                      |
+| Ingredient overlap and waste | Preference      | Perishable food left in opened packages costs 1 point per dollar. Sharing a bag of spinach between two recipes lowers waste and cost.                                                                            |
+| Variety                      | Preference      | 1.5 points per repeated breakfast, 2 per repeated lunch, 0.5 per repeated snack.                                                                                                                                 |
+| Leftover lunches             | Option          | A lunch can be the previous night's dinner, cooked as a double batch. 0.5 points each, so leftovers are used when they save money or waste.                                                                      |
+| Spending less                | Tie-breaker     | 0.2 points per percentage point of the budget spent.                                                                                                                                                             |
 
 All of this is one score (lower is better), computed by `evaluate()`. The weights live
 in `DEFAULT_OPTIONS` and can be overridden per call.
@@ -45,6 +46,35 @@ snack is made in the total number of servings for the day.
 If snacks push the plan over budget, they're dropped one at a time from whoever has
 the most, because the budget is the hard constraint. A person still more than 15% off
 target gets a warning such as "Meals and snacks cover 82% of Sam's calorie target."
+
+## Goals and macros
+
+Each person can pick a goal: **maintenance**, **cutting** or **bulking**
+(`packages/core/src/goals.ts`). The calories they enter are their maintenance calories,
+and the goal turns them into daily targets:
+
+| Goal        | Calories    | Protein / carbs / fat split | Protein with a body weight |
+| ----------- | ----------- | --------------------------- | -------------------------- |
+| Maintenance | maintenance | 25% / 45% / 30%             | 0.8 g per lb               |
+| Cutting     | 20% below   | 35% / 35% / 30%             | 1.0 g per lb               |
+| Bulking     | 10% above   | 25% / 50% / 25%             | 0.8 g per lb               |
+
+When a body weight is given, protein is set per pound and carbs and fat share the
+calories left in the goal's carbs-to-fat ratio. Any number can be set by hand; if only
+carbs or only fat is set, the other fills what's left. Weekly targets are daily × 7 ×
+the 90% coverage, the same as calories.
+
+The planner scores each person's macro error as the mean of
+|planned − target| / target over protein, carbs and fat (a target of 0 g is skipped),
+then averages over the people who have a goal. Snack servings are still chosen for
+calories, so macros are steered by which recipes are picked. Meals are shared, so the
+household eats the same breakfast, lunch and dinner and macros are matched on average;
+individuals only differ through their snacks. A person whose plan covers less than 85%
+of their protein target gets a warning.
+
+The weight of 2 points per percentage point was chosen with the benchmark: 1 left a lot
+of macro accuracy on the table, and 3 started costing calorie accuracy for little gain.
+These are general guidelines for meal planning, not medical or dietary advice.
 
 ## Search
 
@@ -83,6 +113,11 @@ Evaluations are capped at 25,000 per plan; a plan typically takes 0.15–0.9 s.
 - **One serving each is simple to follow but limits calorie accuracy.** The recipes
   give about 1,400–1,600 calories a day at one serving each, so most targets are
   undershot even with plenty of budget. See docs/planner-results.md.
+- **The recipe set limits protein.** The curated recipes get about 20–23% of their
+  calories from protein, so cutting targets (35%, or 1 g per lb) are hard to reach on
+  any budget: with macro targets on, people cutting get about half their protein target
+  and overshoot carbs. Adding high-protein recipes would help more than retuning the
+  planner. See docs/planner-results.md.
 - **Weights are judgement calls.** They were tuned by running the benchmark, for example
   raising the breakfast repeat penalty from 0.75 to 1.5 took plans from 1.9 to 3.2
   different breakfasts a week for a small rise in spend.

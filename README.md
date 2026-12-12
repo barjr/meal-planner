@@ -138,7 +138,9 @@ preferences. The planner builds a greedy first plan, then improves it with local
 search (single-meal swaps, block moves that consolidate a recipe, and leftover
 lunches) plus seeded perturbation restarts. Everyone eats exactly one serving of each
 meal, never a resized portion; each person also gets 0–3 whole snack servings a day,
-sized to their own calorie target. Details and
+sized to their own calorie target. A person can also pick a goal (maintenance,
+cutting or bulking) that sets their calorie and protein/carbs/fat targets, and the
+planner aims for those macros too. Details and
 trade-offs: [docs/planner.md](docs/planner.md).
 
 How a week gets planned, in order:
@@ -185,6 +187,7 @@ households. Measured on commit `0175ee9` (snacks sized to each person's target).
 | ---------------------------------------- | -------------------------------------------------------------------------- | ----------------------------------------- |
 | Plans within budget                      | **90.7%** (greedy alone 76.3%, random diet-safe week 33.0%)                | `pnpm measure:planner`                    |
 | Calorie accuracy                         | **91.4%** (greedy alone 87.4%, random week 70.0%)                          | `pnpm measure:planner`                    |
+| Macro accuracy, people with a goal       | **76.2%** (68.0% when the planner ignores macros), budget fit unchanged    | `pnpm measure:planner`                    |
 | Perishable waste, share of spend         | **9.6%** (greedy alone 12.3%, random week 26.8%)                           | `pnpm measure:planner`, `measure:savings` |
 | Saving vs. buying recipe by recipe       | **50.5%**, $119 a week for the average household                           | `pnpm measure:savings`                    |
 | Error avoided by whole-package pricing   | Per-serving costing would understate the bill by **30.2%** ($32 a week)    | `pnpm measure:savings`                    |
