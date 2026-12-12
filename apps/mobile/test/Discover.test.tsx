@@ -89,6 +89,20 @@ describe('DiscoverScreen', () => {
     expect(await screen.findByText('No recipes matched. Try another search.')).toBeTruthy();
   });
 
+  it('searches again when the diet switch changes with results on screen', async () => {
+    const api = fakeApi();
+    await renderWithState(<DiscoverScreen />, {
+      api,
+      state: { profile: { ...vegetarianHousehold, store: null } },
+    });
+    await fireEvent.changeText(screen.getByLabelText('Search recipes'), 'soup');
+    await fireEvent(screen.getByLabelText('Search recipes'), 'submitEditing');
+    await screen.findByText('No recipes matched. Try another search.');
+    await fireEvent(screen.getByLabelText("Match your household's diets"), 'valueChange', false);
+    await waitFor(() => expect(api.searchRecipes).toHaveBeenLastCalledWith('soup', [], 0));
+    expect(api.searchRecipes).toHaveBeenCalledTimes(2);
+  });
+
   it('shows saved recipes before a search, and the server error when search fails', async () => {
     await AsyncStorage.setItem(
       FAVORITES_KEY,

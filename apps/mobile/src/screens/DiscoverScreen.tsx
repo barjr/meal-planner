@@ -93,15 +93,15 @@ export function DiscoverScreen() {
     [state.profile.members],
   );
 
-  async function search(offset = 0) {
+  async function search(offset = 0, match = matchDiets) {
     const q = query.trim();
-    if (q.length < 2) return;
+    if (q.length < 2 || busy) return;
     // Put the keyboard away so the results and the tab bar are in view.
     Keyboard.dismiss();
     setBusy(true);
     setError(null);
     try {
-      const res = await api.searchRecipes(q, matchDiets ? diets : [], offset);
+      const res = await api.searchRecipes(q, match ? diets : [], offset);
       setResults(offset === 0 ? res.results : [...(results ?? []), ...res.results]);
       setTotal(res.total);
     } catch (err) {
@@ -176,7 +176,11 @@ export function DiscoverScreen() {
               <Switch
                 accessibilityLabel="Match your household's diets"
                 value={matchDiets}
-                onValueChange={setMatchDiets}
+                onValueChange={(on) => {
+                  setMatchDiets(on);
+                  // Refresh results already on screen, since there's no Search button.
+                  if (results) void search(0, on);
+                }}
               />
             </View>
           )}

@@ -38,8 +38,11 @@ export function optionSummary(
   if (option.isCurrent) return 'In your week now';
   const parts: string[] = [];
   const cents = option.budgetLeftCents - current.budgetLeftCents;
-  if (option.overBudget) parts.push(`Over budget by ${formatCents(-option.budgetLeftCents)}`);
-  else if (cents > 0) parts.push(`Saves ${formatCents(cents)}`);
+  if (option.overBudget) {
+    parts.push(`Over budget by ${formatCents(-option.budgetLeftCents)}`);
+    // Still say when it's the cheaper way to be over, e.g. when the week already is.
+    if (cents > 0) parts.push(`saves ${formatCents(cents)}`);
+  } else if (cents > 0) parts.push(`Saves ${formatCents(cents)}`);
   else if (cents < 0) parts.push(`Costs ${formatCents(-cents)} more`);
   else parts.push('Same cost');
   const cal = Math.round(option.caloriesPlanned - current.caloriesPlanned);
@@ -78,7 +81,8 @@ export function SwapScreen() {
   }, [day, meal]);
 
   // "Friday dinner": the slot being swapped, named in the header.
-  const title = `${DAY_FULL_NAMES[day] ?? ''} ${meal}`.trim();
+  const dayName = DAY_FULL_NAMES[day];
+  const title = dayName ? `${dayName} ${meal}` : 'Swap a meal';
   const header = <Stack.Screen options={{ title }} />;
 
   if (!current) {
@@ -156,7 +160,7 @@ export function SwapScreen() {
               <View style={styles.optionRow}>
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={`${item.name}${item.isCurrent ? ', current choice' : ''}${item.overBudget ? ', over budget' : ''}`}
+                  accessibilityLabel={`${item.name}${item.isCurrent ? ', current choice' : ''}: ${optionSummary(item, now)}`}
                   accessibilityHint={item.isCurrent ? undefined : 'Shows your new totals'}
                   accessibilityState={{ selected }}
                   onPress={() => setPreview(item)}

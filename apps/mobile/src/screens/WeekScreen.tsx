@@ -169,7 +169,12 @@ export function WeekScreen() {
           >
             <Banner tone="danger">{state.restoreError}</Banner>
             <Button label="Try again" onPress={() => void restorePlan()} />
-            <Button label="Plan a new week" variant="secondary" onPress={generate} busy={busy} />
+            <Button
+              label="Plan a new week"
+              variant="secondary"
+              onPress={confirmNewWeek}
+              busy={busy}
+            />
           </EmptyState>
         ) : (
           <EmptyState title="Updating your week" body="Getting today's prices for your recipes.">

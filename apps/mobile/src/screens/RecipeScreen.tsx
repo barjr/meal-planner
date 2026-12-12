@@ -67,7 +67,9 @@ export function RecipeScreen() {
   return (
     <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.page}>
       <View style={{ gap: space.sm }}>
-        <Text style={text.title}>{recipe.name}</Text>
+        <Text style={text.title} accessibilityRole="header">
+          {recipe.name}
+        </Text>
         <View style={styles.tags}>
           <Badge label={`${recipe.prepMinutes} min`} />
           <Badge label={`Makes ${recipe.servings}`} />
