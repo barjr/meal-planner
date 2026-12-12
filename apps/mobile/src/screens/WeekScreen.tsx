@@ -4,24 +4,14 @@ import { useRouter } from 'expo-router';
 import { useState, type ComponentProps } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { Meal } from '../api/types';
-import { Odometer } from '../components/Odometer';
+import { confirmDestructive } from '../components/confirm';
 import { TotalsBar } from '../components/TotalsBar';
 import { Badge, Banner, Button, Card, EmptyState } from '../components/ui';
 import { isProfileComplete, useApp } from '../state/AppState';
 import { spoonacularIdOf } from '../state/discoverPlan';
-import { colors, DAY_NAMES, fonts, radius, space, text } from '../theme';
+import { colors, DAY_FULL_NAMES, DAY_NAMES, fonts, radius, space, text } from '../theme';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
-
-const DAY_FULL_NAMES = [
-  'Monday',
-  'Tuesday',
-  'Wednesday',
-  'Thursday',
-  'Friday',
-  'Saturday',
-  'Sunday',
-];
 
 /** The dates of this week, Monday first, in the device's local time zone. */
 export function weekDates(now: Date = new Date()): Date[] {
@@ -59,11 +49,12 @@ export function servingLabel(
   return meal.servingSize ? `${cal} · ${meal.servingSize}` : cal;
 }
 
-const MEAL_ICONS: Record<MealType, { name: IconName; color: string; background: string }> = {
-  breakfast: { name: 'sunny-outline', color: colors.warning, background: colors.warningSurface },
-  lunch: { name: 'leaf-outline', color: colors.primary, background: colors.primarySoft },
-  dinner: { name: 'restaurant-outline', color: colors.info, background: colors.infoSurface },
-  snack: { name: 'nutrition-outline', color: colors.danger, background: colors.dangerSurface },
+/** One quiet tile for every meal: the status colors stay free for warnings and errors. */
+const MEAL_ICONS: Record<MealType, IconName> = {
+  breakfast: 'sunny-outline',
+  lunch: 'leaf-outline',
+  dinner: 'restaurant-outline',
+  snack: 'nutrition-outline',
 };
 
 function snackCount(n: number): string {
@@ -88,7 +79,6 @@ function MealRow({
   eaters?: string;
   onPress(): void;
 }) {
-  const icon = MEAL_ICONS[meal.meal];
   return (
     <Pressable
       accessibilityRole="button"
@@ -96,8 +86,8 @@ function MealRow({
       onPress={onPress}
       style={({ pressed }) => [styles.meal, pressed && styles.mealPressed]}
     >
-      <View style={[styles.mealIcon, { backgroundColor: icon.background }]}>
-        <Ionicons name={icon.name} size={20} color={icon.color} />
+      <View style={styles.mealIcon}>
+        <Ionicons name={MEAL_ICONS[meal.meal]} size={20} color={colors.primaryPressed} />
       </View>
       <View style={styles.mealText}>
         <View style={styles.mealLabelRow}>
@@ -127,6 +117,16 @@ export function WeekScreen() {
   const [activeDay, setActiveDay] = useState(today);
   const dates = weekDates();
   const current = state.plan;
+
+  // A new week replaces every meal, swaps included, so ask before throwing them away.
+  function confirmNewWeek() {
+    confirmDestructive({
+      title: 'Plan a new week?',
+      message: 'This replaces all your meals, including the ones you swapped.',
+      confirmLabel: 'Replace week',
+      onConfirm: () => void generate(),
+    });
+  }
 
   async function generate() {
     setBusy(true);
@@ -232,20 +232,6 @@ export function WeekScreen() {
         ))}
         {error && <Banner tone="danger">{error}</Banner>}
 
-        <Card>
-          <Text style={text.overline}>Spent this week</Text>
-          <Odometer
-            value={`${formatCents(plan.costCents)} of ${formatCents(plan.budgetCents)}`}
-            style={text.figure}
-          />
-          {plan.members.map((m) => (
-            <Text key={m.name} style={text.muted}>
-              {m.name}: {snackCount(m.snacksPerDay)} · {m.plannedCalories.toLocaleString('en-US')}{' '}
-              of {m.targetCalories.toLocaleString('en-US')} cal this week
-            </Text>
-          ))}
-        </Card>
-
         <View style={styles.days} accessibilityRole="tablist">
           {DAY_NAMES.map((day, d) => {
             const on = d === activeDay;
@@ -308,7 +294,17 @@ export function WeekScreen() {
           </View>
         </View>
 
-        <Button label="Plan a new week" variant="secondary" onPress={generate} busy={busy} />
+        <Card>
+          <Text style={text.overline}>Who's eating this week</Text>
+          {plan.members.map((m) => (
+            <Text key={m.name} style={text.muted}>
+              {m.name}: {snackCount(m.snacksPerDay)} · {m.plannedCalories.toLocaleString('en-US')}{' '}
+              of {m.targetCalories.toLocaleString('en-US')} cal
+            </Text>
+          ))}
+        </Card>
+
+        <Button label="Plan a new week" variant="secondary" onPress={confirmNewWeek} busy={busy} />
       </View>
     </ScrollView>
   );
@@ -358,6 +354,7 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: radius.md,
+    backgroundColor: colors.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
