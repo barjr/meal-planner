@@ -300,10 +300,13 @@ describeDb('API (integration)', () => {
         .expect(200);
       expect(ev.body.plan.macroError).toBe(body.plan.macroError);
       expect(ev.body.plan.members[0].targetMacros).toEqual(body.plan.members[0].targetMacros);
-      await request(app)
+      const swaps = await request(app)
         .post('/plans/swap-options')
         .send({ ...withGoals, selection: body.selection, slot: { day: 1, meal: 'dinner' } })
         .expect(200);
+      const current = swaps.body.options.find((o: { isCurrent: boolean }) => o.isCurrent);
+      expect(current.proteinPlanned).toBe(body.plan.macrosPlanned.proteinG);
+      expect(current.macroError).toBe(body.plan.macroError);
     });
 
     it('validates the request body', async () => {

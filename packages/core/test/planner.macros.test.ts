@@ -3,6 +3,7 @@ import {
   DAYS,
   DEFAULT_OPTIONS,
   evaluatePlan,
+  swapOptions,
   planWeek,
   PlannerError,
   type HouseholdMember,
@@ -334,6 +335,30 @@ describe('planWeek: the macro weight steers recipe choice', () => {
     const budgetCents = Math.floor(ev.costCents * 0.9);
     const tight = planWeek(input([tiny], { budgetCents }));
     expect(tight.evaluation.costCents).toBeLessThanOrEqual(budgetCents);
+  });
+});
+
+describe('swapOptions with goals', () => {
+  it("reports each option's protein and macro error, matching a full evaluation", () => {
+    const req = input([cutter]);
+    const { selection } = planWeek(req);
+    const options = swapOptions(req, selection, { day: 2, meal: 'dinner' });
+    expect(options.length).toBeGreaterThan(1);
+    for (const o of options) {
+      const next = {
+        ...selection,
+        dinner: selection.dinner.map((d, i) => (i === 2 ? o.recipeId : d)),
+      };
+      const ev = evaluatePlan(req, next);
+      expect(o.proteinPlanned).toBe(Math.round(ev.macrosPlanned.proteinG));
+      expect(o.macroError).toBeCloseTo(ev.macroError!);
+    }
+  });
+
+  it('has no macro error without goals', () => {
+    const req = input(couple);
+    const options = swapOptions(req, planWeek(req).selection, { day: 0, meal: 'lunch' });
+    expect(options.every((o) => o.macroError === null)).toBe(true);
   });
 });
 
