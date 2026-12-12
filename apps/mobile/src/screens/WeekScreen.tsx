@@ -3,7 +3,7 @@ import { formatCents, MEAL_TYPES, type MealType } from '@meal-planner/core';
 import { useRouter } from 'expo-router';
 import { useState, type ComponentProps } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import type { Meal } from '../api/types';
+import type { Meal, Selection } from '../api/types';
 import { confirmDestructive } from '../components/confirm';
 import { TotalsBar } from '../components/TotalsBar';
 import { Badge, Banner, Button, Card, EmptyState } from '../components/ui';
@@ -69,6 +69,16 @@ function snackEaters(members: ReadonlyArray<{ name: string; snacksPerDay: number
     .join(', ');
 }
 
+/** A fresh seed for the planner, so each new week is a different combination. */
+export function newSeed(): number {
+  return Math.floor(Math.random() * 2 ** 31);
+}
+
+/** True when two weeks have exactly the same meals in every slot. */
+export function sameMeals(a: Selection, b: Selection): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
 function MealRow({
   meal,
   eaters,
@@ -132,7 +142,14 @@ export function WeekScreen() {
     setBusy(true);
     setError(null);
     try {
-      setPlan(await api.createPlan(planRequest()));
+      // The planner is repeatable for a given seed, so each new week gets a fresh one.
+      // A seed can still land on the same meals as the current week; one more try
+      // almost always finds a different combination.
+      let next = await api.createPlan({ ...planRequest(), seed: newSeed() });
+      if (current && sameMeals(next.selection, current.selection)) {
+        next = await api.createPlan({ ...planRequest(), seed: newSeed() });
+      }
+      setPlan(next);
     } catch (err) {
       setError((err as Error).message);
     } finally {

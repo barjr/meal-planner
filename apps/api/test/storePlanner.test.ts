@@ -116,6 +116,17 @@ describe('StorePlanner', () => {
       expect(new Set(selection.dinner).size).toBe(7);
     });
 
+    it('finds different weeks for different seeds, all within budget', async () => {
+      // "Plan a new week" in the app sends a fresh seed and relies on this.
+      const { planner } = setup();
+      const weeks = await Promise.all(
+        [1, 2, 3, 4, 5].map((seed) => planner.plan({ ...household, seed })),
+      );
+      for (const { plan } of weeks) expect(plan.withinBudget).toBe(true);
+      const distinct = new Set(weeks.map((w) => JSON.stringify(w.selection)));
+      expect(distinct.size).toBeGreaterThan(1);
+    });
+
     it('names each meal and says what a serving is', async () => {
       const { planner } = setup();
       const { plan } = await planner.plan(household);
