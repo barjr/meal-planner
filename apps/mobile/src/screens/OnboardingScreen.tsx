@@ -429,13 +429,20 @@ function BudgetStep({ draft, edit }: StepProps) {
 }
 
 /**
- * Past this text size a button no longer fits beside its row's text on a small phone,
- * so those rows stack the button underneath instead.
+ * Rows with a button beside their text stack the button underneath when it would
+ * squeeze the text: past this text size, or on a narrow screen once text is enlarged
+ * at all (measured in points at 1x text, so 320 points at 1.2x counts as 267).
  */
 const STACK_FONT_SCALE = 1.3;
+const NARROW_WIDTH = 360;
+
+export function shouldStack(width: number, fontScale: number): boolean {
+  return fontScale > STACK_FONT_SCALE || (fontScale > 1 && width / fontScale < NARROW_WIDTH);
+}
 
 function useLargeText(): boolean {
-  return useWindowDimensions().fontScale > STACK_FONT_SCALE;
+  const { width, fontScale } = useWindowDimensions();
+  return shouldStack(width, fontScale);
 }
 
 function StoreStep({ draft, edit }: StepProps) {
@@ -567,7 +574,7 @@ function PantryStep({ draft, edit }: StepProps) {
       </View>
       <FadeIn
         delay={staggerDelay(STAPLES.length, CONTENT_DELAY + 60)}
-        style={[styles.card, largeText ? styles.connectStacked : styles.storeRow]}
+        style={[styles.card, largeText && !connected ? styles.connectStacked : styles.storeRow]}
       >
         <View style={styles.connectBody}>
           <View style={[styles.iconTile, { backgroundColor: colors.text }]}>
