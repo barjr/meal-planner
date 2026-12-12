@@ -44,6 +44,10 @@ builds.
 - **Discover.** Search recipes from around the web (Spoonacular), save them, and add
   one to any meal: its ingredients are matched to products at your store and priced
   like the rest of the week.
+- **Your own recipes.** Add a recipe by hand, or paste a link to one recipe and the app
+  fills in its name, ingredients and servings. Each ingredient is matched to a product
+  at your store, calories are estimated from USDA data, and the recipe joins the
+  planner, swaps, shopping list and cart like any other.
 - **Creator credits.** Recipes inspired by TikTok creators credit the creator and play
   their video in TikTok's official embed player; a hand-curated **Trending** collection
   sits on the Discover tab.
@@ -89,6 +93,9 @@ flowchart LR
   **`DiscoverSource`**, because Spoonacular's terms don't allow storing the ingredients
   and nutrition the planner needs. A Discover recipe added to a week is kept as its id
   only and priced live each time (see below).
+- **User recipes** are stored in the same tables (`source = 'user'`), so the database
+  `RecipeSource` serves them to the planner unchanged. Writes go through a separate
+  **`UserRecipeStore`** interface, so read-only sources never have to fake writes.
 
 ```
 apps/
@@ -286,6 +293,34 @@ nothing are left out of the total and listed on the week screen. On the phone, a
 with Discover recipes is saved as recipe ids only and priced again when the app opens.
 Each Discover recipe costs about one Spoonacular point per hour of use.
 
+### Adding your own recipes
+
+On the Discover tab, **My recipes → Add a recipe** opens a form. Either paste a link to
+one recipe and tap **Import**, or type the recipe in. **Check ingredients** shows the
+product each line will be bought as at your store and an estimated calorie count; save,
+and the recipe is in the planner and swaps.
+
+- **Import from link reads one page the user pasted, and nothing else.** It reads the
+  page's [schema.org Recipe](https://schema.org/Recipe) data and keeps only facts: the
+  name, ingredient list, servings and time, plus the page's address and site name. The
+  site's instructions, descriptions and photos are never stored; the recipe screen
+  links to the original page ("View full recipe on ...") for the steps. There is no
+  crawling, bulk import or seeding from other sites.
+- **The server fetches the link safely.** Only `http`/`https` on the standard ports,
+  every address the hostname resolves to is checked at connect time (no localhost,
+  private, link-local or cloud metadata addresses), redirects are re-checked hop by
+  hop, and pages are capped at 3 MB and 8 seconds.
+- **Ingredients become products** the same way Discover recipes do: each line is parsed
+  ("1 (15 oz) can black beans" is 15 oz of black beans), matched to one of our priced
+  products, else to the cheapest fitting product from a live Kroger search, which is
+  saved so the price cache keeps it fresh. Lines that match nothing are listed on the
+  recipe as not on the shopping list.
+- **Calories and macros** are estimated per serving from
+  [USDA FoodData Central](https://fdc.nal.usda.gov/) (Foundation and SR Legacy foods,
+  per 100 g) and the rough weight of each line. Enter calories by hand to override.
+  Get a free key at [fdc.nal.usda.gov/api-key-signup](https://fdc.nal.usda.gov/api-key-signup)
+  and set `USDA_API_KEY` in `apps/api/.env`; without one, calories must be entered.
+
 ### Turning on "Add to Kroger cart"
 
 The shopping list's **Add to Kroger cart** button signs the shopper in with Kroger
@@ -312,7 +347,11 @@ through a one-time code so it never appears in a browser URL.
 | ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `GET /health`                                    | Status and Kroger mode                                                                                                                                                                                                                                               |
 | `GET /stores?zip=45202&limit=10`                 | Kroger-family stores near a ZIP code                                                                                                                                                                                                                                 |
-| `GET /recipes?mealType=&diets=a,b&trending=true` | Recipe summaries with derived diet tags                                                                                                                                                                                                                              |
+| `GET /recipes?mealType=&diets=a,b&trending=true` | Recipe summaries with derived diet tags; `origin=user` lists only the user's own recipes                                                                                                                                                                             |
+| `POST /recipes/import`                           | Read one pasted recipe link (`url`): name, ingredient lines, servings, time and source. Nothing is saved                                                                                                                                                             |
+| `POST /recipes/preview`                          | For `locationId`, `servings` and `ingredients` (lines): the product each line matches at the store, lines not found, and estimated nutrition per serving                                                                                                             |
+| `POST /recipes`                                  | Save a user recipe: `locationId`, `name`, `mealType`, `servings`, `ingredients`, optional `steps`, `prepMinutes`, `nutrition` (else estimated) and `link` (imported recipes; their steps are never stored)                                                           |
+| `DELETE /recipes/:id`                            | Delete one of the user's own recipes (403 for curated ones)                                                                                                                                                                                                          |
 | `GET /recipes/:id`                               | Full recipe: ingredients, steps, nutrition per serving, creator credit                                                                                                                                                                                               |
 | `GET /prices?locationId=&productIds=a,b`         | Prices at a store with status `ok`, `substituted`, `unavailable` or `unmapped`, plus `fetchedAt` and `stale`                                                                                                                                                         |
 | `GET /recipes/:id/cost?locationId=&servings=`    | Cost to cook a recipe: whole packages, staples once, substitutes applied, unavailable items flagged, and `pricesAsOf`                                                                                                                                                |
