@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react-native';
-import { SwapScreen, withSwap } from '../src/screens/SwapScreen';
+import { optionSummary, SwapScreen, withSwap } from '../src/screens/SwapScreen';
 import { fakeApi, planResponse, renderWithState, swapOption } from './fixtures';
-import { router, setParams } from './setup';
+import { router, screenOptions, setParams } from './setup';
 
 const options = [
   swapOption({ recipeId: 'dinner-2', name: 'Dinner 2', isCurrent: true }),
@@ -21,6 +21,38 @@ describe('withSwap', () => {
     expect(next.lunch[3]).toBe('tacos');
     expect(sel.lunch[3]).toBeNull();
     expect(next.dinner).toEqual(sel.dinner);
+  });
+});
+
+describe('optionSummary', () => {
+  const now = { budgetLeftCents: 1000, caloriesPlanned: 25000 };
+  const base = { isCurrent: false, overBudget: false, caloriesPlanned: 25000 };
+
+  it('says what an option saves or costs against the current choice', () => {
+    expect(optionSummary({ ...base, budgetLeftCents: 1059, caloriesPlanned: 25040 }, now)).toBe(
+      'Saves $0.59 · +40 cal',
+    );
+    expect(optionSummary({ ...base, budgetLeftCents: 901, caloriesPlanned: 23800 }, now)).toBe(
+      'Costs $0.99 more · −1,200 cal',
+    );
+    expect(optionSummary({ ...base, budgetLeftCents: 1000 }, now)).toBe(
+      'Same cost · same calories',
+    );
+  });
+
+  it('leads with how far over budget an option goes', () => {
+    expect(
+      optionSummary(
+        { ...base, overBudget: true, budgetLeftCents: -325, caloriesPlanned: 25100 },
+        now,
+      ),
+    ).toBe('Over budget by $3.25 · +100 cal');
+  });
+
+  it('names the current choice', () => {
+    expect(optionSummary({ ...base, isCurrent: true, budgetLeftCents: 1000 }, now)).toBe(
+      'In your week now',
+    );
   });
 });
 
@@ -64,11 +96,23 @@ describe('SwapScreen', () => {
     expect(screen.getByText('+$6.00 vs. now')).toBeTruthy();
   });
 
-  it('swaps on the second tap and goes back', async () => {
+  it('names the meal being swapped in the header', async () => {
+    await setup();
+    expect(screenOptions().title).toBe('Wednesday dinner');
+  });
+
+  it('shows each option against the current choice', async () => {
+    await setup();
+    expect(screen.getByText('Saves $6.00 · −400 cal')).toBeTruthy();
+  });
+
+  it('previews on a tap and swaps only with the Swap button', async () => {
     const api = await setup();
     const tacos = screen.getByRole('button', { name: 'Black bean tacos' });
     await fireEvent.press(tacos);
     await fireEvent.press(tacos);
+    expect(api.evaluatePlan).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole('button', { name: 'Swap to Black bean tacos' }));
     await waitFor(() => expect(router.back).toHaveBeenCalled());
     const [, selection] = api.evaluatePlan.mock.calls[0]!;
     expect(selection.dinner[2]).toBe('tacos');

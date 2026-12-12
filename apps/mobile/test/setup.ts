@@ -12,7 +12,20 @@ jest.mock('expo-router', () => ({
   useFocusEffect: (effect: () => void | (() => void)) =>
     jest.requireActual('react').useEffect(effect, [effect]),
   Redirect: ({ href }: { href: string }) => `redirect:${href}`,
+  // Screens set their own header title; record it so tests can read it.
+  Stack: {
+    Screen: ({ options }: { options?: { title?: string } }) => {
+      mockScreenOptions = options ?? {};
+      return null;
+    },
+  },
 }));
+
+let mockScreenOptions: { title?: string } = {};
+/** The options the screen under test last gave its header. */
+export function screenOptions() {
+  return mockScreenOptions;
+}
 
 export function setParams(params: Record<string, string>) {
   mockParams = params;
@@ -22,6 +35,7 @@ export const router = mockRouter;
 beforeEach(() => {
   jest.clearAllMocks();
   mockParams = {};
+  mockScreenOptions = {};
 });
 
 // The TikTok player is a web view; in tests it renders as a plain view with its props.
