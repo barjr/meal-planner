@@ -65,15 +65,30 @@ carbs or only fat is set, the other fills what's left. Weekly targets are daily 
 the 90% coverage, the same as calories.
 
 The planner scores each person's macro error as the mean of
-|planned − target| / target over protein, carbs and fat (a target of 0 g is skipped),
-then averages over the people who have a goal. Snack servings are still chosen for
+|planned − target| / target over protein, carbs and fat, each capped at 100% so a tiny
+hand-set target can't swamp the score or outweigh the budget (a target of 0 g is
+skipped), then averages over the people who have a goal. Snack servings are still chosen for
 calories, so macros are steered by which recipes are picked. Meals are shared, so the
 household eats the same breakfast, lunch and dinner and macros are matched on average;
 individuals only differ through their snacks. A person whose plan covers less than 85%
-of their protein target gets a warning.
+of their protein target gets a warning, and so does anyone whose protein, carbs and fat
+add up to more than 10% away from their calorie target (possible with numbers set by
+hand or a heavy body weight).
 
-The weight of 2 points per percentage point was chosen with the benchmark: 1 left a lot
-of macro accuracy on the table, and 3 started costing calorie accuracy for little gain.
+The weight of 2 points per percentage point was chosen by planning the first 100
+benchmark households with goals at each weight:
+
+| Macro weight | Plans within budget | Calorie accuracy | Macro accuracy |
+| ------------ | ------------------- | ---------------- | -------------- |
+| 0 (ignore)   | 92.0%               | 92.6%            | 69.8%          |
+| 1            | 92.0%               | 92.3%            | 75.4%          |
+| **2**        | 92.0%               | 91.6%            | 78.2%          |
+| 3            | 92.0%               | 91.0%            | 79.6%          |
+
+The per-point weight is below calories (2 vs 3), but macro misses are larger than
+calorie misses (around 23% against 9%), so in practice macros add more points to a
+typical score than calories do. That is why calorie accuracy dips slightly when macros
+are on.
 These are general guidelines for meal planning, not medical or dietary advice.
 
 ## Search
@@ -117,7 +132,8 @@ Evaluations are capped at 25,000 per plan; a plan typically takes 0.15–0.9 s.
   calories from protein, so cutting targets (35%, or 1 g per lb) are hard to reach on
   any budget: with macro targets on, people cutting get about half their protein target
   and overshoot carbs. Adding high-protein recipes would help more than retuning the
-  planner. See docs/planner-results.md.
+  planner. It also means the protein warning fires for most people cutting with this
+  catalog. See docs/planner-results.md.
 - **Weights are judgement calls.** They were tuned by running the benchmark, for example
   raising the breakfast repeat penalty from 0.75 to 1.5 took plans from 1.9 to 3.2
   different breakfasts a week for a small rise in spend.
