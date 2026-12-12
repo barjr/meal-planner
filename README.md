@@ -93,6 +93,7 @@ flowchart LR
 apps/
   api/            REST API, migrations, seed data, Kroger and Spoonacular integration
   mobile/         Expo app: onboarding, week, swap, recipe, shopping list, Discover
+  web/            Landing site: Next.js static export, Tailwind, shadcn/ui
 packages/
   core/           Shared domain logic (no I/O)
 docs/             Design notes, measurements and how-tos
@@ -185,6 +186,10 @@ mock Kroger mode and no Kroger quota.
 The API runs on Render's free plan with a free Neon Postgres, and the app is built with
 EAS. Step-by-step setup, including the secrets to enter and the Kroger redirect URI:
 [docs/deploy.md](docs/deploy.md).
+
+The landing site in `apps/web` is a static export (`pnpm --filter @meal-planner/web build`
+writes `apps/web/out/`), so any static host serves it for free. See
+[apps/web/README.md](apps/web/README.md).
 
 ## Running locally
 
