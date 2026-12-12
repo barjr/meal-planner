@@ -279,8 +279,38 @@ describeDb('API (integration)', () => {
       expect(body.plan.macrosPlanned.proteinG).toBeGreaterThan(0);
     });
 
+    it('evaluates and offers swaps with goals and overrides', async () => {
+      const withGoals = {
+        ...household,
+        members: [
+          {
+            name: 'Sam',
+            dailyCalories: 2200,
+            goal: { goal: 'bulking', overrides: { proteinG: 170 } },
+          },
+          { ...household.members[1], goal: null },
+        ],
+      };
+      const { body } = await request(app).post('/plans').send(withGoals).expect(200);
+      expect(body.plan.members[0].dailyTargets.proteinG).toBe(170);
+      expect(body.plan.members[1].goal).toBeNull();
+      const ev = await request(app)
+        .post('/plans/evaluate')
+        .send({ ...withGoals, selection: body.selection })
+        .expect(200);
+      expect(ev.body.plan.macroError).toBe(body.plan.macroError);
+      expect(ev.body.plan.members[0].targetMacros).toEqual(body.plan.members[0].targetMacros);
+      await request(app)
+        .post('/plans/swap-options')
+        .send({ ...withGoals, selection: body.selection, slot: { day: 1, meal: 'dinner' } })
+        .expect(200);
+    });
+
     it('validates the request body', async () => {
       for (const goal of [
+        { goal: 'cutting', overrides: { proteinG: -1 } },
+        { goal: 'cutting', overrides: { carbsG: 2000 } },
+        { goal: 'cutting', overrides: { fatG: 10, sugarG: 5 } },
         { goal: 'shredding' },
         { goal: 'cutting', bodyWeightLb: 10 },
         { goal: 'cutting', overrides: { calories: 100 } },

@@ -101,10 +101,13 @@ const member = z.object({
           fatG: z.number().min(0).max(1000).optional(),
         })
         .strict()
-        .optional(),
+        .nullish()
+        .transform((v) => v ?? undefined),
     })
     .strict()
-    .optional(),
+    // A client clearing a goal may send null; treat it as no goal.
+    .nullish()
+    .transform((v) => v ?? undefined),
 });
 
 const planBody = z.object({
