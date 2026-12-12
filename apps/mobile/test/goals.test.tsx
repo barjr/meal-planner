@@ -1,5 +1,8 @@
+import { dailyTargets } from '@meal-planner/core';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 import { MacroProgress, shareOf } from '../src/components/MacroProgress';
+import { colors } from '../src/theme';
 import { SetupScreen, validate } from '../src/screens/SetupScreen';
 import { WeekScreen } from '../src/screens/WeekScreen';
 import { EMPTY_PROFILE, useApp, type Profile, type State } from '../src/state/AppState';
@@ -9,6 +12,7 @@ import {
   EMPTY_OVERRIDES,
   goalErrors,
   goalFromDraft,
+  mismatchNote,
   previewTargets,
   type GoalDraft,
 } from '../src/state/goals';
@@ -75,6 +79,32 @@ describe('goal drafts', () => {
   it('keeps previewing the suggestion while a field is half typed', () => {
     const typing = { ...cut, overrides: { ...EMPTY_OVERRIDES, proteinG: '12a' } };
     expect(previewTargets('2000', typing)!.proteinG).toBe(140);
+  });
+
+  it('keeps valid numbers in the preview while another field is half typed', () => {
+    const typing = { ...cut, overrides: { ...EMPTY_OVERRIDES, proteinG: '180', carbsG: 'ab' } };
+    expect(previewTargets('2000', typing)!.proteinG).toBe(180);
+  });
+
+  it('previews from a calorie target set by hand even without maintenance calories', () => {
+    const typed = { ...cut, overrides: { ...EMPTY_OVERRIDES, calories: '1800' } };
+    expect(previewTargets('', typed)!.calories).toBe(1800);
+    expect(previewTargets('2000.5', cut)).toBeNull();
+  });
+
+  it('accepts only plain numbers', () => {
+    expect(goalErrors({ ...cut, weight: '1e2' }, 'Sam')).toHaveLength(1);
+    expect(
+      goalErrors({ ...cut, overrides: { ...EMPTY_OVERRIDES, fatG: '0x10' } }, 'Sam'),
+    ).toHaveLength(1);
+    expect(goalErrors({ ...cut, weight: '172.5' }, 'Sam')).toEqual([]);
+  });
+
+  it('notes when typed macros do not add up to the calories', () => {
+    expect(mismatchNote({ calories: 2000, proteinG: 300, carbsG: 300, fatG: 100 })).toBe(
+      'These add up to 3,300 calories, not 2,000.',
+    );
+    expect(mismatchNote(dailyTargets(2000, { goal: 'cutting' }))).toBeNull();
   });
 
   it('describes targets in one line', () => {
@@ -169,6 +199,42 @@ describe('SetupScreen goals', () => {
     expect(screen.getAllByText(/Me's body weight must be 50 to 700 lb/).length).toBeGreaterThan(0);
   });
 
+  it("keeps a person's numbers with them when someone above is removed", async () => {
+    const profile = {
+      ...EMPTY_PROFILE,
+      store,
+      members: [
+        { name: 'Ana', dailyCalories: 2000, restrictions: [] },
+        {
+          name: 'Ben',
+          dailyCalories: 2400,
+          restrictions: [],
+          goal: { goal: 'bulking' as const, overrides: { proteinG: 190 } },
+        },
+      ],
+    };
+    await renderWithState(<SetupScreen />, { state: { profile } });
+    await fireEvent.press(screen.getByRole('button', { name: 'Remove Ana' }));
+    expect(screen.getByLabelText("Ben's daily protein target").props.value).toBe('190');
+    expect(screen.getByRole('radio', { name: 'Bulk' }).props.accessibilityState.checked).toBe(true);
+  });
+
+  it('warns under the preview when typed numbers do not add up', async () => {
+    await renderWithState(<SetupScreen />);
+    await fireEvent.press(screen.getByRole('radio', { name: 'Maintain' }));
+    await fireEvent.press(screen.getByRole('button', { name: "Edit Me's numbers" }));
+    await fireEvent.changeText(screen.getByLabelText("Me's daily protein target"), '400');
+    await fireEvent.changeText(screen.getByLabelText("Me's daily carbs target"), '300');
+    expect(screen.getByText(/These add up to .* calories, not 2,000\./)).toBeTruthy();
+  });
+
+  it('names the calories field as maintenance once a goal is picked', async () => {
+    await renderWithState(<SetupScreen />);
+    expect(screen.getByLabelText('Person 1 daily calories')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('radio', { name: 'Cut' }));
+    expect(screen.getByLabelText('Person 1 maintenance calories')).toBeTruthy();
+  });
+
   it('saves calories only without a goal field', async () => {
     const profile = {
       ...EMPTY_PROFILE,
@@ -185,60 +251,96 @@ describe('SetupScreen goals', () => {
   });
 });
 
-describe('MacroProgress', () => {
-  const member = {
+/** A planned member built from a real goal, as the API would return it. */
+function plannedMember(share: { proteinG: number; carbsG: number; fatG: number }) {
+  const daily = dailyTargets(2000, { goal: 'cutting' }); // 1600 / 140 / 140 / 53
+  const week = 7 * 0.9;
+  return {
     name: 'Sam',
     snacksPerDay: 1,
     plannedCalories: 10000,
-    targetCalories: 10080,
+    targetCalories: daily.calories * week,
     goal: 'cutting' as const,
-    plannedMacros: { proteinG: 630, carbsG: 1050, fatG: 350 },
-    targetMacros: { proteinG: 882, carbsG: 882, fatG: 334 },
+    dailyTargets: daily,
+    targetMacros: {
+      proteinG: daily.proteinG * week,
+      carbsG: daily.carbsG * week,
+      fatG: daily.fatG * week,
+    },
+    plannedMacros: {
+      proteinG: daily.proteinG * 7 * share.proteinG,
+      carbsG: daily.carbsG * 7 * share.carbsG,
+      fatG: daily.fatG * 7 * share.fatG,
+    },
   };
+}
 
+describe('MacroProgress', () => {
   it('rounds the share of a target', () => {
-    expect(shareOf(630, 882)).toBe(71);
+    expect(shareOf(90, 140)).toBe(64);
     expect(shareOf(5, 0)).toBe(0);
   });
 
-  it('shows grams a day and the share of each target', async () => {
-    await render(<MacroProgress member={member} />);
-    expect(screen.getByText('90 g/day · 71%')).toBeTruthy();
-    expect(screen.getByText('150 g/day · 119%')).toBeTruthy();
-    expect(screen.getByText('50 g/day · 105%')).toBeTruthy();
-    expect(screen.getByLabelText("Sam's protein: 90 g a day, 71% of target")).toBeTruthy();
+  it('shows grams a day against the same daily targets as the household screen', async () => {
+    await render(
+      <MacroProgress member={plannedMember({ proteinG: 0.64, carbsG: 0.9, fatG: 1.2 })} />,
+    );
+    expect(screen.getByText('90 of 140 g')).toBeTruthy();
+    expect(screen.getByText('126 of 140 g')).toBeTruthy();
+    expect(screen.getByText('64 of 53 g')).toBeTruthy();
+    expect(screen.getByLabelText("Sam's protein: 90 of 140 g a day")).toBeTruthy();
+  });
+
+  const fillColor = (key: string) =>
+    StyleSheet.flatten(screen.getByTestId(`macro-fill-${key}`).props.style).backgroundColor;
+
+  it('reads a week planned right on its 90% aim as on target, not short', async () => {
+    await render(
+      <MacroProgress member={plannedMember({ proteinG: 0.9, carbsG: 0.9, fatG: 0.9 })} />,
+    );
+    expect(
+      screen.getByLabelText("Sam's protein: 126 of 140 g a day").props.accessibilityValue.now,
+    ).toBe(90);
+    for (const key of ['proteinG', 'carbsG', 'fatG']) expect(fillColor(key)).toBe(colors.primary);
+  });
+
+  it('turns a bar amber when it is well off the aim', async () => {
+    await render(
+      <MacroProgress member={plannedMember({ proteinG: 0.5, carbsG: 0.9, fatG: 0.9 })} />,
+    );
+    expect(fillColor('proteinG')).toBe(colors.warning);
+    expect(fillColor('carbsG')).toBe(colors.primary);
   });
 
   it('shows nothing without a goal or for an older saved plan', async () => {
-    await render(<MacroProgress member={{ ...member, targetMacros: null }} />);
-    expect(screen.queryByText(/g\/day/)).toBeNull();
-    await render(<MacroProgress member={{ ...member, plannedMacros: undefined }} />);
-    expect(screen.queryByText(/g\/day/)).toBeNull();
+    const m = plannedMember({ proteinG: 1, carbsG: 1, fatG: 1 });
+    await render(<MacroProgress member={{ ...m, targetMacros: null, dailyTargets: null }} />);
+    expect(screen.queryByText(/ g$/)).toBeNull();
+    await render(<MacroProgress member={{ ...m, plannedMacros: undefined }} />);
+    expect(screen.queryByText(/ g$/)).toBeNull();
   });
 });
 
 describe('WeekScreen macros', () => {
-  it("shows each person's goal and macro progress", async () => {
+  it("shows each person's goal and macro progress, with a note on the 90% aim", async () => {
     const plan = planResponse({
-      members: [
-        {
-          name: 'Sam',
-          snacksPerDay: 2,
-          plannedCalories: 12600,
-          targetCalories: 12600,
-          goal: 'cutting',
-          plannedMacros: { proteinG: 630, carbsG: 1050, fatG: 350 },
-          targetMacros: { proteinG: 882, carbsG: 882, fatG: 334 },
-        },
-      ],
+      members: [plannedMember({ proteinG: 0.64, carbsG: 0.9, fatG: 1 })],
     });
     await renderWithState(<WeekScreen />, { state: { plan } as Partial<State> });
     expect(screen.getByText(/Sam \(cut\)/)).toBeTruthy();
-    expect(screen.getByText('90 g/day · 71%')).toBeTruthy();
+    expect(screen.getByText('90 of 140 g')).toBeTruthy();
+    expect(screen.getByText(/Plans cover about 90% of the day/)).toBeTruthy();
   });
 
   it('shows no macros for a household without goals', async () => {
     await renderWithState(<WeekScreen />, { state: { plan: planResponse() } });
-    expect(screen.queryByText(/g\/day/)).toBeNull();
+    expect(screen.queryByText(/Plans cover about 90%/)).toBeNull();
+  });
+
+  it('does not crash on a saved plan with a goal this version does not know', async () => {
+    const m = { ...plannedMember({ proteinG: 1, carbsG: 1, fatG: 1 }), goal: 'recomp' };
+    const plan = planResponse({ members: [m as never] });
+    await renderWithState(<WeekScreen />, { state: { plan } as Partial<State> });
+    expect(screen.getByText(/^Sam: /)).toBeTruthy();
   });
 });

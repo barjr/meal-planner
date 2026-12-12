@@ -57,7 +57,7 @@ export function optionSummary(
   // Protein only matters to households with a goal; `current.proteinPlanned` is set then.
   if (current.proteinPlanned !== undefined && option.proteinPlanned !== undefined) {
     const g = Math.round(option.proteinPlanned - current.proteinPlanned);
-    if (g !== 0) parts.push(`${g > 0 ? '+' : '−'}${Math.abs(g)} g protein`);
+    if (g !== 0) parts.push(`${g > 0 ? '+' : '−'}${Math.abs(g)} g protein this week`);
   }
   return parts.join(' · ');
 }

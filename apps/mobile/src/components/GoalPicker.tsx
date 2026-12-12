@@ -6,6 +6,7 @@ import {
   EMPTY_OVERRIDES,
   GOAL_HINTS,
   GOAL_LABELS,
+  mismatchNote,
   previewTargets,
   TARGET_FIELDS,
   type GoalDraft,
@@ -31,8 +32,11 @@ export function GoalPicker({
   onChange(next: GoalDraft): void;
 }) {
   const hasOverrides = Object.values(draft.overrides).some((v) => v.trim());
-  const [editing, setEditing] = useState(hasOverrides);
+  // Numbers set by hand always show, so they can't hide behind a closed panel.
+  const [open, setOpen] = useState(false);
+  const editing = open || hasOverrides;
   const targets = previewTargets(calories, draft);
+  const mismatch = targets && mismatchNote(targets);
 
   return (
     <View style={styles.wrap}>
@@ -74,11 +78,16 @@ export function GoalPicker({
             <Text style={text.muted}>lb</Text>
           </View>
           {targets && (
-            <View style={styles.targets} accessibilityLabel={`${who}'s daily targets`}>
+            <View
+              accessible
+              style={styles.targets}
+              accessibilityLabel={`${who}'s daily targets: ${describeTargets(targets)}`}
+            >
               <Text style={styles.targetsLabel}>Daily targets</Text>
               <Text testID="goal-targets" style={styles.targetsText}>
                 {describeTargets(targets)}
               </Text>
+              {mismatch && <Text style={styles.mismatch}>{mismatch}</Text>}
             </View>
           )}
           <Pressable
@@ -89,7 +98,7 @@ export function GoalPicker({
             }
             onPress={() => {
               if (editing) onChange({ ...draft, overrides: EMPTY_OVERRIDES });
-              setEditing(!editing);
+              setOpen(!editing);
             }}
             hitSlop={8}
             style={styles.link}
@@ -160,5 +169,6 @@ const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   field: { flexBasis: '47%', flexGrow: 1, gap: 4 },
   fieldLabel: { fontFamily: fonts.medium, fontSize: 12, color: colors.muted },
+  mismatch: { fontFamily: fonts.medium, fontSize: 12, color: colors.warning },
   disclaimer: { fontFamily: fonts.regular, fontSize: 12, color: colors.subtle },
 });

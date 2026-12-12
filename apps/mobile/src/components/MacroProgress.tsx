@@ -16,38 +16,46 @@ export function shareOf(planned: number, target: number): number {
 }
 
 /**
- * How close a person's week comes to their macro targets: grams a day and the share of
- * the target for protein, carbs and fat, each with a bar. Nothing for people without a
- * goal, or for plans saved before goals existed.
+ * How close a person's week comes to their macro targets: grams a day against the daily
+ * targets from their goal (the same numbers as on the household screen), with a bar for
+ * protein, carbs and fat. Nothing for people without a goal, or for plans saved before
+ * goals existed.
+ *
+ * Plans cover about 90% of each day's targets, leaving room for drinks and extras, so a
+ * well-planned week reads about 90%. Bars turn amber more than 15% from that aim.
  */
 export function MacroProgress({ member }: { member: PlanMember }) {
   const planned = member.plannedMacros;
-  const target = member.targetMacros;
-  if (!planned || !target) return null;
+  const daily = member.dailyTargets;
+  const weekly = member.targetMacros;
+  if (!planned || !daily || !weekly) return null;
   return (
-    <View style={styles.wrap} accessibilityLabel={`${member.name}'s macros`}>
+    <View style={styles.wrap}>
       {ROWS.map(([key, label]) => {
-        const pct = shareOf(planned[key], target[key]);
         const perDay = Math.round(planned[key] / 7);
+        const pct = shareOf(perDay, daily[key]);
+        const aim = shareOf(planned[key], weekly[key]);
+        const off = aim < 85 || aim > 115;
         return (
           <View key={key} style={styles.row}>
             <Text style={styles.label}>{label}</Text>
             <View
               style={styles.track}
               accessibilityRole="progressbar"
-              accessibilityLabel={`${member.name}'s ${label.toLowerCase()}: ${perDay} g a day, ${pct}% of target`}
+              accessibilityLabel={`${member.name}'s ${label.toLowerCase()}: ${perDay} of ${daily[key]} g a day`}
               accessibilityValue={{ min: 0, max: 100, now: Math.min(100, pct) }}
             >
               <View
+                testID={`macro-fill-${key}`}
                 style={[
                   styles.fill,
                   { width: `${Math.min(100, pct)}%` },
-                  (pct < 85 || pct > 115) && { backgroundColor: colors.warning },
+                  off && { backgroundColor: colors.warning },
                 ]}
               />
             </View>
             <Text style={styles.value}>
-              {perDay} g/day · {pct}%
+              {perDay} of {daily[key]} g
             </Text>
           </View>
         );
@@ -69,7 +77,7 @@ const styles = StyleSheet.create({
   },
   fill: { height: '100%', borderRadius: 3, backgroundColor: colors.primary },
   value: {
-    minWidth: 92,
+    minWidth: 96,
     textAlign: 'right',
     fontFamily: fonts.medium,
     fontSize: 12,

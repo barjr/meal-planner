@@ -60,10 +60,10 @@ describe('optionSummary', () => {
     const withProtein = { ...now, proteinPlanned: 600 };
     expect(
       optionSummary({ ...base, budgetLeftCents: 1000, proteinPlanned: 640 }, withProtein),
-    ).toBe('Same cost · same calories · +40 g protein');
+    ).toBe('Same cost · same calories · +40 g protein this week');
     expect(
       optionSummary({ ...base, budgetLeftCents: 1000, proteinPlanned: 590 }, withProtein),
-    ).toBe('Same cost · same calories · −10 g protein');
+    ).toBe('Same cost · same calories · −10 g protein this week');
     // Without goals there is nothing to compare against.
     expect(optionSummary({ ...base, budgetLeftCents: 1000, proteinPlanned: 640 }, now)).toBe(
       'Same cost · same calories',

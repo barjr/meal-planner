@@ -43,7 +43,11 @@ interface MemberDraft {
   restrictions: DietTag[];
   /** Optional in drafts made elsewhere (onboarding); missing means calories only. */
   goal?: GoalDraft;
+  /** Stable React key, so a row keeps its own state when someone above it is removed. */
+  key?: number;
 }
+
+let nextKey = 0;
 
 export interface FieldErrors {
   budget: string | null;
@@ -114,6 +118,7 @@ function SetupForm() {
       calories: String(m.dailyCalories),
       restrictions: [...m.restrictions],
       goal: draftFromGoal(m.goal),
+      key: nextKey++,
     })),
   );
   const [zip, setZip] = useState(profile.zip);
@@ -200,7 +205,7 @@ function SetupForm() {
         <Text style={text.overline}>Who's eating</Text>
         <Text style={text.muted}>Meals are shared, so they'll suit everyone's diet.</Text>
         {members.map((m, i) => (
-          <View key={i} style={[styles.member, i === 0 && { borderTopWidth: 0 }]}>
+          <View key={m.key ?? i} style={[styles.member, i === 0 && { borderTopWidth: 0 }]}>
             <View style={styles.row}>
               <TextInput
                 accessibilityLabel={`Person ${i + 1} name`}
@@ -210,7 +215,7 @@ function SetupForm() {
                 style={[styles.input, { flex: 2 }]}
               />
               <TextInput
-                accessibilityLabel={`Person ${i + 1} daily calories`}
+                accessibilityLabel={`Person ${i + 1} ${m.goal?.goal ? 'maintenance' : 'daily'} calories`}
                 keyboardType="number-pad"
                 value={m.calories}
                 onChangeText={(calories) => update(i, { calories })}
@@ -255,7 +260,13 @@ function SetupForm() {
           onPress={() =>
             setMembers((ms) => [
               ...ms,
-              { name: '', calories: '2000', restrictions: [], goal: draftFromGoal(undefined) },
+              {
+                name: '',
+                calories: '2000',
+                restrictions: [],
+                goal: draftFromGoal(undefined),
+                key: nextKey++,
+              },
             ])
           }
         />

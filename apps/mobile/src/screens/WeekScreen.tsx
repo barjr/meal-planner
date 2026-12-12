@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { formatCents, MEAL_TYPES, type MealType } from '@meal-planner/core';
+import { formatCents, isGoal, MEAL_TYPES, type MealType } from '@meal-planner/core';
 import { useRouter } from 'expo-router';
 import { useState, type ComponentProps } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -328,13 +328,19 @@ export function WeekScreen() {
             <View key={m.name}>
               <Text style={text.muted}>
                 {m.name}
-                {m.goal ? ` (${GOAL_LABELS[m.goal].toLowerCase()})` : ''}:{' '}
+                {m.goal && isGoal(m.goal) ? ` (${GOAL_LABELS[m.goal].toLowerCase()})` : ''}:{' '}
                 {snackCount(m.snacksPerDay)} · {m.plannedCalories.toLocaleString('en-US')} of{' '}
                 {m.targetCalories.toLocaleString('en-US')} cal
               </Text>
               <MacroProgress member={m} />
             </View>
           ))}
+          {plan.members.some((m) => m.targetMacros) && (
+            <Text style={styles.macroNote}>
+              Macros are grams a day against each goal. Plans cover about 90% of the day, leaving
+              room for drinks and extras.
+            </Text>
+          )}
         </Card>
 
         <Button label="Plan a new week" variant="secondary" onPress={confirmNewWeek} busy={busy} />
@@ -344,6 +350,7 @@ export function WeekScreen() {
 }
 
 const styles = StyleSheet.create({
+  macroNote: { fontFamily: fonts.regular, fontSize: 12, color: colors.subtle },
   page: { paddingHorizontal: space.lg, paddingTop: space.sm, gap: space.lg },
   days: { flexDirection: 'row', gap: 6 },
   day: {
