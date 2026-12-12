@@ -5,7 +5,7 @@ import * as React from 'react';
 import { cn } from '@/lib/utils';
 import { useInView } from '@/lib/use-in-view';
 
-export type RevealVariant = 'up' | 'left' | 'right' | 'scale';
+export type RevealVariant = 'section' | 'up' | 'left' | 'right' | 'scale';
 
 type RevealProps = {
   children: React.ReactNode;
@@ -19,6 +19,9 @@ type RevealProps = {
 };
 
 /**
+ * Use `variant="section"` around a whole section so it glides in as one piece, and the
+ * smaller variants inside it to cascade its items.
+ *
  * Slides, scales and fades its children into place the first time they scroll into
  * view. The motion itself lives in globals.css (`[data-reveal]`): with "reduce motion"
  * turned on in the OS, content still fades in but does not move.

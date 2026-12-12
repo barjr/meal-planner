@@ -6,7 +6,7 @@ export function CallToAction() {
   return (
     <section aria-labelledby="cta-title" className="mx-auto max-w-6xl px-6 py-28">
       <Reveal
-        variant="scale"
+        variant="section"
         className="relative overflow-hidden rounded-[28px] bg-ink px-6 py-16 text-center text-white sm:px-10"
       >
         <div
