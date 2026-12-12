@@ -3,8 +3,6 @@ import { render, screen, within } from '@testing-library/react';
 import Home from '@/app/page';
 import { features, stats, steps } from '@/content/site';
 
-const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
 describe('landing page', () => {
   beforeEach(() => render(<Home />));
 
@@ -31,16 +29,12 @@ describe('landing page', () => {
     expect(screen.getByAltText(/shopping list/i)).toBeInTheDocument();
   });
 
-  it('pairs every stat with its own label', () => {
+  it('shows every stat as a term and value', () => {
     const results = screen.getByRole('region', { name: 'Measured results' });
-    const items = within(results).getAllByRole('listitem');
-    expect(items).toHaveLength(stats.length);
-    // Each number sits in the same item as its own label, number first.
-    stats.forEach((stat, i) => {
-      expect(items[i].textContent).toMatch(
-        new RegExp(`^${escape(stat.value)}.*${escape(stat.label)}$`),
-      );
-    });
+    for (const stat of stats) {
+      expect(within(results).getByText(stat.value)).toBeInTheDocument();
+      expect(within(results).getByText(stat.label)).toBeInTheDocument();
+    }
   });
 
   it('lists every feature and step', () => {

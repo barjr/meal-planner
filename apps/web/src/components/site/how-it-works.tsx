@@ -9,7 +9,7 @@ export function HowItWorks() {
       aria-labelledby="how-title"
       className="mx-auto max-w-6xl scroll-mt-20 px-6 pt-28"
     >
-      <Reveal variant="left">
+      <Reveal>
         <SectionHeading
           id="how-title"
           eyebrow="How it works"
@@ -21,8 +21,7 @@ export function HowItWorks() {
           <Reveal
             as="li"
             key={step.title}
-            delay={i * 160}
-            variant="right"
+            delay={i * 120}
             className="border-t-2 border-foreground pt-5"
           >
             <span className="font-display font-extrabold text-primary" aria-hidden="true">

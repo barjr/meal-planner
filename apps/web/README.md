@@ -26,29 +26,22 @@ public/screens/          App screenshots (copied from docs/images)
 
 ## Animations
 
-- **On load:** the hero's badge, headline, text, buttons and phones fade up in a stagger,
-  and the two stat cards float.
-- **Scroll-linked:** a progress bar under the navbar fills as you scroll, and the hero's
-  phones fan apart while its stat cards drift (`hero-phones.tsx`, `--scroll` in CSS).
-- **Scroll-triggered:** `<Reveal>` slides, scales and un-blurs each section the first time
-  it scrolls into view (IntersectionObserver, no animation library), with `up`, `left`,
-  `right` and `scale` variants and staggered delays. The results count up from zero
-  (`<CountUp>`); screen readers get the final number.
-- **Reduce motion:** with "reduce motion" on (on Windows, Settings > Accessibility >
-  Visual effects > Animation effects off), content still fades in but nothing moves,
-  floats or counts. Content is visible until JavaScript runs, so nothing is lost with
-  scripts off.
+- The hero fades up in a short stagger on load, and its two stat cards float gently.
+- Everything below the hero uses `<Reveal>`, which fades and lifts content in the first
+  time it scrolls into view (IntersectionObserver, no animation library). Grid items
+  stagger with a `delay`.
+- Content is visible until JavaScript runs, so nothing is lost with scripts off, and all
+  motion is turned off for people who set "reduce motion".
 
 ## Tests
 
 - `test/page.test.tsx`: the page renders one headline, its links point somewhere real,
-  each stat's number sits with its own label, and every feature and step appears.
+  and every stat, feature and step appears.
 - `test/stats.test.ts`: the quoted numbers match `docs/planner-results.md` and
   `docs/measurements/savings.md`, so re-running a benchmark that changes them fails until
   the page is updated.
-- `test/reveal.test.tsx` and `test/count-up.test.tsx`: content is hidden until it scrolls
-  into view, then shown once; numbers count to their value; nothing is hidden without
-  IntersectionObserver; reduced motion still reveals and shows final numbers at once.
+- `test/reveal.test.tsx`: scroll reveal hides then shows content, and never hides it under
+  reduced motion or without IntersectionObserver.
 
 ## Deploying
 

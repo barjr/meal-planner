@@ -2,48 +2,49 @@ import { act, render, screen } from '@testing-library/react';
 
 import { Reveal } from '@/components/ui/reveal';
 
-import { installFakes } from './helpers/observer';
+type Callback = (entries: Array<{ isIntersecting: boolean }>) => void;
 
-let fakes: ReturnType<typeof installFakes>;
+let callback: Callback | undefined;
+const disconnect = jest.fn();
+
+function mockMatchMedia(reduce: boolean) {
+  window.matchMedia = jest.fn().mockReturnValue({ matches: reduce }) as never;
+}
 
 beforeEach(() => {
-  fakes = installFakes();
+  callback = undefined;
+  disconnect.mockClear();
+  (window as unknown as { IntersectionObserver: unknown }).IntersectionObserver = jest.fn(
+    (cb: Callback) => {
+      callback = cb;
+      return { observe: jest.fn(), disconnect };
+    },
+  );
+  mockMatchMedia(false);
 });
-
-afterEach(() => jest.restoreAllMocks());
 
 describe('Reveal', () => {
   it('hides content until it scrolls into view, then shows it once', () => {
-    render(
-      <Reveal delay={120} variant="left">
-        Hello
-      </Reveal>,
-    );
+    render(<Reveal delay={120}>Hello</Reveal>);
     const el = screen.getByText('Hello');
     expect(el).toHaveAttribute('data-reveal', 'hidden');
-    expect(el).toHaveAttribute('data-variant', 'left');
+    expect(el).toHaveClass('opacity-0');
     expect(el).toHaveStyle({ transitionDelay: '120ms' });
 
-    act(() => fakes.report(false));
+    act(() => callback?.([{ isIntersecting: false }]));
     expect(el).toHaveAttribute('data-reveal', 'hidden');
 
-    act(() => fakes.report(true));
+    act(() => callback?.([{ isIntersecting: true }]));
     expect(el).toHaveAttribute('data-reveal', 'shown');
-    expect(fakes.disconnect).toHaveBeenCalled();
+    expect(el).not.toHaveClass('opacity-0');
+    expect(disconnect).toHaveBeenCalled();
   });
 
-  it('slides up by default', () => {
-    render(<Reveal>Up</Reveal>);
-    expect(screen.getByText('Up')).toHaveAttribute('data-variant', 'up');
-  });
-
-  it('still reveals under reduced motion (the CSS drops the movement, not the fade)', () => {
-    fakes.setReducedMotion(true);
+  it('never hides content for people who prefer reduced motion', () => {
+    mockMatchMedia(true);
     render(<Reveal>Still</Reveal>);
-    const el = screen.getByText('Still');
-    expect(el).toHaveAttribute('data-reveal', 'hidden');
-    act(() => fakes.report(true));
-    expect(el).toHaveAttribute('data-reveal', 'shown');
+    expect(screen.getByText('Still')).toHaveAttribute('data-reveal', 'static');
+    expect(window.IntersectionObserver).not.toHaveBeenCalled();
   });
 
   it('leaves content visible when IntersectionObserver is missing', () => {
