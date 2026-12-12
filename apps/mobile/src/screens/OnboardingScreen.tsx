@@ -2,7 +2,15 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { DIET_TAGS, formatCents, type DietTag } from '@meal-planner/core';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Member, PlanResponse, Store } from '../api/types';
 import { Chip } from '../components/Chip';
@@ -420,8 +428,19 @@ function BudgetStep({ draft, edit }: StepProps) {
   );
 }
 
+/**
+ * Past this text size a button no longer fits beside its row's text on a small phone,
+ * so those rows stack the button underneath instead.
+ */
+const STACK_FONT_SCALE = 1.3;
+
+function useLargeText(): boolean {
+  return useWindowDimensions().fontScale > STACK_FONT_SCALE;
+}
+
 function StoreStep({ draft, edit }: StepProps) {
   const { api } = useApp();
+  const largeText = useLargeText();
   const [zip, setZip] = useState(draft.zip);
   const [stores, setStores] = useState<Store[]>(draft.store ? [draft.store] : []);
   const [busy, setBusy] = useState(false);
@@ -451,7 +470,7 @@ function StoreStep({ draft, edit }: StepProps) {
 
   return (
     <View style={{ gap: space.md }}>
-      <FadeIn delay={CONTENT_DELAY} style={styles.zipRow}>
+      <FadeIn delay={CONTENT_DELAY} style={[styles.zipRow, largeText && styles.stacked]}>
         <TextInput
           accessibilityLabel="ZIP code"
           placeholder="ZIP code"
@@ -463,7 +482,8 @@ function StoreStep({ draft, edit }: StepProps) {
           onSubmitEditing={find}
           style={styles.zipInput}
         />
-        <View style={{ width: 110 }}>
+        {/* Sized to its label, never squeezed: a fixed width wrapped "Find stores". */}
+        <View style={styles.rowButton}>
           <Button label="Find stores" onPress={find} busy={busy} />
         </View>
       </FadeIn>
@@ -503,6 +523,7 @@ function StoreStep({ draft, edit }: StepProps) {
 
 function PantryStep({ draft, edit }: StepProps) {
   const { api } = useApp();
+  const largeText = useLargeText();
   const [connected, setConnected] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -546,30 +567,31 @@ function PantryStep({ draft, edit }: StepProps) {
       </View>
       <FadeIn
         delay={staggerDelay(STAPLES.length, CONTENT_DELAY + 60)}
-        style={[styles.card, styles.storeRow]}
+        style={[styles.card, largeText ? styles.connectStacked : styles.storeRow]}
       >
-        <View style={[styles.iconTile, { backgroundColor: colors.text }]}>
-          <Ionicons name="cart-outline" size={20} color={colors.surface} />
-        </View>
-        <View style={{ flex: 1, gap: 2 }}>
-          <Text style={styles.rowTitle}>
-            {connected ? 'Kroger account connected' : 'Connect your Kroger account'}
-          </Text>
-          <Text style={text.muted}>
-            {connected
-              ? 'You can send your list to your Kroger cart.'
-              : 'Optional. Lets you send your list to your Kroger cart.'}
-          </Text>
+        <View style={styles.connectBody}>
+          <View style={[styles.iconTile, { backgroundColor: colors.text }]}>
+            <Ionicons name="cart-outline" size={20} color={colors.surface} />
+          </View>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={styles.rowTitle}>
+              {connected ? 'Kroger account connected' : 'Connect your Kroger account'}
+            </Text>
+            <Text style={text.muted}>
+              {connected
+                ? 'You can send your list to your Kroger cart.'
+                : 'Optional. Lets you send your list to your Kroger cart.'}
+            </Text>
+          </View>
         </View>
         {connected ? (
           <FadeIn distance={6}>
             <Ionicons name="checkmark-circle" size={24} color={colors.primary} />
           </FadeIn>
         ) : (
-          // Grows with its label (a fixed width wrapped "Connect" onto two lines) and
-          // never shrinks, so the text beside it wraps instead. The minimum width keeps
-          // it from jumping narrower while the spinner shows.
-          <View style={styles.connect}>
+          // Sized to its label, never squeezed: a fixed width wrapped "Connect" onto two
+          // lines. With large text it goes full width under the text instead.
+          <View style={largeText ? undefined : styles.rowButton}>
             <Button label="Connect" variant="secondary" onPress={connect} busy={busy} />
           </View>
         )}
@@ -885,7 +907,11 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: colors.text,
   },
-  connect: { flexShrink: 0, minWidth: 96 },
+  rowButton: { flexShrink: 0 },
+  // Large text: the row's button moves under its text, full width.
+  stacked: { flexDirection: 'column', alignItems: 'stretch' },
+  connectBody: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md },
+  connectStacked: { gap: space.md, padding: space.md + 2 },
   storeRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md + 2 },
   storeOn: { borderColor: colors.primary, borderWidth: 2, padding: space.md + 1 },
   iconTile: {
