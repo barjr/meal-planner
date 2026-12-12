@@ -10,6 +10,9 @@ import { PgSessionStore } from './cart/sessions';
 import { LiveKrogerCustomerClient, MockKrogerCustomerClient } from './kroger/customer';
 import { DbRecipeSource } from './recipes/dbRecipeSource';
 import { seedProducts } from './seed-data';
+import { UsdaFoodLookup } from './userRecipes/nutrition';
+import { PgUserRecipeStore } from './userRecipes/pgUserRecipeStore';
+import { createSafeFetch } from './userRecipes/safeFetch';
 
 const config = loadConfig();
 const pool = createPool(config.DATABASE_URL);
@@ -33,6 +36,11 @@ const app = createApp({
   products,
   krogerMode: config.KROGER_MODE,
   discover: new SpoonacularClient(config.SPOONACULAR_API_KEY),
+  userRecipes: {
+    store: new PgUserRecipeStore(pool),
+    foods: config.USDA_API_KEY ? new UsdaFoodLookup(config.USDA_API_KEY) : null,
+    fetchPage: createSafeFetch(),
+  },
   cart: {
     customer: live
       ? new LiveKrogerCustomerClient({

@@ -8,6 +8,9 @@ let mockParams: Record<string, string> = {};
 jest.mock('expo-router', () => ({
   useRouter: () => mockRouter,
   useLocalSearchParams: () => mockParams,
+  // Screens in tests are always focused: run the effect once on mount.
+  useFocusEffect: (effect: () => void | (() => void)) =>
+    jest.requireActual('react').useEffect(effect, [effect]),
   Redirect: ({ href }: { href: string }) => `redirect:${href}`,
 }));
 

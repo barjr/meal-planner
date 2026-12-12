@@ -1,18 +1,33 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
-import type { Recipe } from '../api/types';
+import type { Recipe, Selection } from '../api/types';
 import { TikTokEmbed } from '../components/TikTokEmbed';
-import { Badge, Banner, Card } from '../components/ui';
+import { Badge, Banner, Button, Card } from '../components/ui';
 import { useApp } from '../state/AppState';
 import { colors, fonts, radius, space, text } from '../theme';
 
+/** True when a week's meals include the recipe. */
+export function weekUses(selection: Selection | null | undefined, id: string): boolean {
+  if (!selection) return false;
+  return [
+    ...selection.breakfast,
+    ...selection.lunch,
+    ...selection.dinner,
+    ...selection.snack,
+  ].includes(id);
+}
+
 export function RecipeScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { api } = useApp();
+  const router = useRouter();
+  const { api, state } = useApp();
   const [recipe, setRecipe] = useState<Recipe | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -33,6 +48,21 @@ export function RecipeScreen() {
     );
   if (!recipe) return <ActivityIndicator color={colors.primary} style={{ marginTop: space.xl }} />;
   const n = recipe.nutrition;
+  const mine = recipe.origin === 'user';
+  const inWeek = weekUses(state.plan?.selection ?? state.pendingSelection, recipe.id);
+  const link = recipe.link;
+
+  async function remove() {
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      await api.deleteRecipe(recipe!.id);
+      router.back();
+    } catch (err) {
+      setDeleteError((err as Error).message);
+      setDeleting(false);
+    }
+  }
 
   return (
     <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.page}>
@@ -45,8 +75,25 @@ export function RecipeScreen() {
             <Badge key={t} label={t.charAt(0).toUpperCase() + t.slice(1)} />
           ))}
           {recipe.isTrending && <Badge label="Trending" tone="primary" />}
+          {mine && <Badge label="My recipe" tone="primary" />}
         </View>
       </View>
+
+      {link && (
+        <Card style={styles.creator}>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={styles.creatorText}>From {link.siteName}</Text>
+            <Text style={text.muted}>The steps are on the original page.</Text>
+          </View>
+          <Text
+            accessibilityRole="link"
+            style={styles.link}
+            onPress={() => Linking.openURL(link.url)}
+          >
+            View full recipe on {link.siteName}
+          </Text>
+        </Card>
+      )}
 
       {recipe.creator && (
         <Card style={styles.creator}>
@@ -96,7 +143,7 @@ export function RecipeScreen() {
         </Text>
         <Text style={[text.muted, { color: colors.primaryPressed }]}>
           Everyone eats one serving. This recipe makes {recipe.servings}. Nutrition above is per
-          serving.
+          serving{recipe.nutritionEstimated ? ', estimated from the ingredients' : ''}.
         </Text>
       </View>
 
@@ -110,21 +157,52 @@ export function RecipeScreen() {
             </View>
           ))}
         </Card>
+        {recipe.unpricedIngredients && recipe.unpricedIngredients.length > 0 && (
+          <Banner>
+            Not found at your store, so not on the shopping list:{' '}
+            {recipe.unpricedIngredients.join(', ')}
+          </Banner>
+        )}
       </View>
 
-      <View style={{ gap: space.sm }}>
-        <Text style={styles.sectionTitle}>Steps</Text>
-        <Card style={{ gap: space.md }}>
-          {recipe.steps.map((step, idx) => (
-            <View key={idx} style={styles.step}>
-              <View style={styles.stepNumber}>
-                <Text style={styles.stepNumberText}>{idx + 1}</Text>
+      {recipe.steps.length > 0 && (
+        <View style={{ gap: space.sm }}>
+          <Text style={styles.sectionTitle}>Steps</Text>
+          <Card style={{ gap: space.md }}>
+            {recipe.steps.map((step, idx) => (
+              <View key={idx} style={styles.step}>
+                <View style={styles.stepNumber}>
+                  <Text style={styles.stepNumberText}>{idx + 1}</Text>
+                </View>
+                <Text style={[text.body, { flex: 1, lineHeight: 22 }]}>{step}</Text>
               </View>
-              <Text style={[text.body, { flex: 1, lineHeight: 22 }]}>{step}</Text>
-            </View>
-          ))}
-        </Card>
-      </View>
+            ))}
+          </Card>
+        </View>
+      )}
+
+      {mine && (
+        <View style={{ gap: space.sm }}>
+          {inWeek ? (
+            <Text style={text.muted}>
+              This recipe is in your week. Swap it out before deleting it.
+            </Text>
+          ) : confirmDelete ? (
+            <>
+              <Text style={text.body}>Delete this recipe? This can't be undone.</Text>
+              <Button label="Delete for good" busy={deleting} onPress={remove} />
+              <Button label="Keep it" variant="secondary" onPress={() => setConfirmDelete(false)} />
+            </>
+          ) : (
+            <Button
+              label="Delete recipe"
+              variant="secondary"
+              onPress={() => setConfirmDelete(true)}
+            />
+          )}
+          {deleteError && <Banner tone="danger">{deleteError}</Banner>}
+        </View>
+      )}
     </ScrollView>
   );
 }

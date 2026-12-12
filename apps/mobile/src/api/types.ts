@@ -114,6 +114,8 @@ export interface RecipeSummary {
   dietTags: DietTag[];
   isTrending: boolean;
   creatorHandle: string | null;
+  /** "user" for recipes added in the app. */
+  origin?: 'curated' | 'user';
 }
 
 export interface Recipe {
@@ -129,6 +131,51 @@ export interface Recipe {
   creator: { handle: string; profileUrl: string; videoUrl: string } | null;
   isTrending: boolean;
   dietTags: DietTag[];
+  origin?: 'curated' | 'user';
+  /** An imported recipe's original page, where its steps are. */
+  link?: { url: string; siteName: string } | null;
+  /** True when calories were estimated from the ingredients. */
+  nutritionEstimated?: boolean;
+  /** Ingredient lines with no product at the store, so not on the shopping list. */
+  unpricedIngredients?: string[];
+}
+
+/** What "Import from link" read from a recipe page: facts only, never the steps. */
+export interface RecipeDraft {
+  name: string;
+  servings: number | null;
+  ingredients: string[];
+  totalMinutes: number | null;
+  sourceUrl: string;
+  siteName: string;
+}
+
+export interface RecipePreview {
+  ingredients: Array<{
+    line: string;
+    name: string;
+    product: { id: string; name: string } | null;
+    quantity: number | null;
+    skipped: boolean;
+  }>;
+  unpriced: string[];
+  /** Estimated per serving; null when the estimate isn't available. */
+  nutrition: { calories: number; proteinG: number; carbsG: number; fatG: number } | null;
+  notCounted: string[];
+  nutritionError: string | null;
+}
+
+export interface NewRecipe {
+  locationId: string;
+  name: string;
+  mealType: MealType;
+  servings: number;
+  prepMinutes?: number;
+  steps?: string[];
+  ingredients: string[];
+  /** Leave out to use the estimate. */
+  nutrition?: { calories: number; proteinG?: number; carbsG?: number; fatG?: number };
+  link?: { url: string; siteName: string } | null;
 }
 
 export interface PlanRequest {

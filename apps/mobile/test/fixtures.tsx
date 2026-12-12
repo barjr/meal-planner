@@ -165,6 +165,11 @@ export function fakeApi(overrides: Partial<Api> = {}): jest.Mocked<Api> {
   return {
     findStores: jest.fn().mockResolvedValue([store]),
     getRecipe: jest.fn(),
+    listMyRecipes: jest.fn().mockResolvedValue([]),
+    importRecipe: jest.fn(),
+    previewRecipe: jest.fn(),
+    createRecipe: jest.fn(),
+    deleteRecipe: jest.fn().mockResolvedValue(undefined),
     createPlan: jest.fn().mockResolvedValue(planResponse()),
     evaluatePlan: jest.fn().mockResolvedValue(planResponse()),
     swapOptions: jest.fn().mockResolvedValue([]),

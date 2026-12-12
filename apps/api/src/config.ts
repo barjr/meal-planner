@@ -18,6 +18,14 @@ const schema = z
       .optional()
       .transform((s) => s || undefined),
     /**
+     * USDA FoodData Central key, for calorie estimates on recipes the user adds
+     * (free at https://fdc.nal.usda.gov/api-key-signup). Server-side only.
+     */
+    USDA_API_KEY: z
+      .string()
+      .optional()
+      .transform((s) => s || undefined),
+    /**
      * Where Kroger sends shoppers after they sign in: this server's /kroger/callback,
      * exactly as registered in the Kroger developer portal.
      */
