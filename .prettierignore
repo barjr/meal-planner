@@ -4,3 +4,6 @@ coverage
 # Hand-formatted recipe data: one recipe per block reads better than Prettier's layout.
 apps/api/src/seed-data/recipes.ts
 .expo
+.next
+apps/web/out
+apps/web/next-env.d.ts

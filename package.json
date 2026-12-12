@@ -18,7 +18,8 @@
     "measure:savings": "pnpm --filter @meal-planner/api measure:savings && prettier --write --log-level warn docs/measurements",
     "measure:api": "pnpm --filter @meal-planner/api measure:api && prettier --write --log-level warn docs/measurements",
     "dev:api": "pnpm --filter @meal-planner/api dev",
-    "dev:mobile": "pnpm --filter @meal-planner/mobile start"
+    "dev:mobile": "pnpm --filter @meal-planner/mobile start",
+    "dev:web": "pnpm --filter @meal-planner/web dev"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
