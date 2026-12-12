@@ -32,6 +32,8 @@ export const colors = {
   inkAccent: '#6EE7B7',
   inkBar: '#34D399',
   inkWarning: '#FDBA74',
+  /** Over budget on the dark totals card: the same red as `danger`, lightened for ink. */
+  inkDanger: '#FCA5A5',
 };
 
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 };
@@ -71,3 +73,13 @@ export const text = StyleSheet.create({
 });
 
 export const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+export const DAY_FULL_NAMES = [
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+  'Sunday',
+];
