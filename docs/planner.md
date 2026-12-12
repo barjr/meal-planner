@@ -24,8 +24,10 @@ in `DEFAULT_OPTIONS` and can be overridden per call.
 
 Ingredient quantities are summed across every meal in the week **before** rounding up
 to whole packages, which is what makes overlap pay off. Pantry staples are bought once
-however much is used, and staples the household already owns cost nothing. Prices are
-integer cents.
+however much is used, and staples the household already owns cost nothing. Any other
+product the shopper marks "I have this" on the shopping list (`onHand`) also costs
+nothing for that week, so its price goes back into the budget, and a recipe whose only
+unpriced ingredient is on hand stays eligible. Prices are integer cents.
 
 ## Servings and snacks
 

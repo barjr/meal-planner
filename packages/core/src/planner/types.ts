@@ -78,6 +78,12 @@ export interface PlannerInput {
   prices: ReadonlyMap<string, Cents>;
   /** Staples the household already has (e.g. salt, oil). They cost nothing this week. */
   ownedStaples?: readonly string[];
+  /**
+   * Any product the household already has on hand this week (e.g. a bag of rice or
+   * onions), marked from the shopping list. Unlike owned staples these can be any
+   * product, and they cost nothing for this plan.
+   */
+  onHand?: readonly string[];
   options?: Partial<Omit<PlannerOptions, 'weights'>> & { weights?: Partial<ScoreWeights> };
 }
 

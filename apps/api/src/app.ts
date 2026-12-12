@@ -95,6 +95,8 @@ const planBody = z.object({
   budgetCents: z.number().int().min(100).max(2_000_000),
   members: z.array(member).min(1).max(12),
   ownedStaples: z.array(z.string().min(1)).max(100).default([]),
+  /** Products the household already has this week; they cost nothing. */
+  onHand: z.array(z.string().min(1)).max(200).default([]),
   seed: z.number().int().nonnegative().optional(),
 });
 
@@ -289,6 +291,7 @@ export function createApp(deps: AppDeps): express.Express {
     products: catalog.products,
     prices: catalog.prices,
     ownedStaples: body.ownedStaples,
+    onHand: body.onHand,
     options: body.seed === undefined ? {} : { seed: body.seed },
   });
 

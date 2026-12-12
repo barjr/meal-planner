@@ -71,7 +71,7 @@ describe('discover plan ids', () => {
 });
 
 describe('saving a week with Discover recipes', () => {
-  const setup = { onboarded: true, onboarding: null };
+  const setup = { onboarded: true, onboarding: null, onHand: [] };
   const base: State = { loaded: true, profile: { ...EMPTY_PROFILE, store }, plan: null, ...setup };
 
   it('keeps only the recipe ids on the phone', () => {

@@ -3,7 +3,10 @@ import {
   isCurrentPlan,
   isProfileComplete,
   reducer,
+  requestFor,
   savedOnboarded,
+  toggled,
+  toSaved,
   type State,
 } from '../src/state/AppState';
 import { planResponse, store } from './fixtures';
@@ -44,6 +47,41 @@ describe('reducer', () => {
   it('stores a new plan', () => {
     const plan = planResponse({ costCents: 1 });
     expect(reducer(base, { type: 'setPlan', plan }).plan).toBe(plan);
+  });
+});
+
+describe('items on hand', () => {
+  it('toggles an item in and out of the list', () => {
+    expect(toggled([], 'rice')).toEqual(['rice']);
+    expect(toggled(['rice', 'onion'], 'rice')).toEqual(['onion']);
+  });
+
+  it('sends them with every plan request', () => {
+    expect(requestFor(base.profile, ['rice']).onHand).toEqual(['rice']);
+    expect(requestFor(base.profile).onHand).toEqual([]);
+  });
+
+  it('keeps them across swaps, and saves them on the phone', () => {
+    const marked = reducer(base, { type: 'setOnHand', onHand: ['rice'] });
+    const swapped = reducer(marked, { type: 'setPlan', plan: planResponse({ costCents: 1 }) });
+    expect(swapped.onHand).toEqual(['rice']);
+    expect(toSaved(swapped).onHand).toEqual(['rice']);
+  });
+
+  it('clears them when the household or store changes', () => {
+    const marked = reducer(base, { type: 'setOnHand', onHand: ['rice'] });
+    expect(reducer(marked, { type: 'saveProfile', profile: base.profile }).onHand).toEqual([]);
+    expect(reducer(marked, { type: 'finishOnboarding', profile: base.profile }).onHand).toEqual([]);
+  });
+
+  it('loads saved items, and none from data saved before they existed', () => {
+    const load = (onHand?: string[]) =>
+      reducer(
+        { ...base, loaded: false },
+        { type: 'loaded', profile: null, plan: null, onboarded: true, onboarding: null, onHand },
+      ).onHand;
+    expect(load(['rice'])).toEqual(['rice']);
+    expect(load()).toEqual([]);
   });
 });
 

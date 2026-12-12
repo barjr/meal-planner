@@ -66,7 +66,10 @@ function prepare(input: PlannerInput): Prepared {
       excluded.push({ recipeId: recipe.id, reason: 'diet' });
     } else if (
       recipe.ingredients.some(
-        (i) => !input.prices.has(i.productId) && !input.ownedStaples?.includes(i.productId),
+        (i) =>
+          !input.prices.has(i.productId) &&
+          !input.ownedStaples?.includes(i.productId) &&
+          !input.onHand?.includes(i.productId),
       )
     ) {
       excluded.push({ recipeId: recipe.id, reason: 'unpriced' });
@@ -93,7 +96,7 @@ function prepare(input: PlannerInput): Prepared {
     ctx: {
       recipes: new Map(input.recipes.map((r) => [r.id, r])),
       products: input.products,
-      prices: withOwnedStaples(input),
+      prices: withOwnedProducts(input),
       members: input.members,
       targets: input.members.map((m) => m.dailyCalories * DAYS * options.calorieCoverage),
       budgetCents: input.budgetCents,
@@ -105,11 +108,18 @@ function prepare(input: PlannerInput): Prepared {
   };
 }
 
-function withOwnedStaples(input: PlannerInput): ReadonlyMap<string, number> {
-  if (!input.ownedStaples?.length) return input.prices;
+/**
+ * Prices with what the household already has set to zero: owned staples (staples only)
+ * and anything marked on hand this week (any product).
+ */
+function withOwnedProducts(input: PlannerInput): ReadonlyMap<string, number> {
+  if (!input.ownedStaples?.length && !input.onHand?.length) return input.prices;
   const prices = new Map(input.prices);
-  for (const id of input.ownedStaples) {
+  for (const id of input.ownedStaples ?? []) {
     if (input.products.get(id)?.isStaple) prices.set(id, 0);
+  }
+  for (const id of input.onHand ?? []) {
+    if (input.products.has(id)) prices.set(id, 0);
   }
   return prices;
 }

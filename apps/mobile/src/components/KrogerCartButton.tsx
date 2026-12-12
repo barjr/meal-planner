@@ -66,7 +66,7 @@ export function KrogerCartButton({
   return (
     <View style={styles.box}>
       <Button
-        label={`Add ${items.length} items to Kroger cart`}
+        label={`Add ${items.length} ${items.length === 1 ? 'item' : 'items'} to Kroger cart`}
         onPress={addAll}
         busy={busy}
         disabled={items.length === 0}

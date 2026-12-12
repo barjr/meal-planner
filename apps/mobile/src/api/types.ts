@@ -136,6 +136,8 @@ export interface PlanRequest {
   budgetCents: number;
   members: Member[];
   ownedStaples: string[];
+  /** Products already at home this week; they cost nothing in the plan. */
+  onHand?: string[];
 }
 
 /** A Spoonacular search result. Only these fields may be kept on the device. */

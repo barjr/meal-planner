@@ -39,7 +39,8 @@ builds.
   "budget left" and "calories planned" before you commit.
 - **Shopping list and cart.** A list grouped by store section with per-item prices and
   price per ounce, and an **Add to Kroger cart** button that signs in with Kroger once
-  and fills the kroger.com cart for pickup.
+  and fills the kroger.com cart for pickup. Tap **I have this** on anything already at
+  home: it leaves the total and the cart, and its price goes back into the budget.
 - **Discover.** Search recipes from around the web (Spoonacular), save them, and add
   one to any meal: its ingredients are matched to products at your store and priced
   like the rest of the week.
@@ -288,8 +289,8 @@ Each Discover recipe costs about one Spoonacular point per hour of use.
 ### Turning on "Add to Kroger cart"
 
 The shopping list's **Add to Kroger cart** button signs the shopper in with Kroger
-once, then puts every item (minus staples already in the pantry) in their kroger.com
-cart for pickup. They choose a pickup time and pay on kroger.com. In mock mode the
+once, then puts every item (minus pantry staples and anything marked "I have this") in
+their kroger.com cart for pickup. They choose a pickup time and pay on kroger.com. In mock mode the
 whole flow runs without Kroger, with a pretend cart.
 
 1. At [developer.kroger.com](https://developer.kroger.com), open your app and make
@@ -307,24 +308,24 @@ through a one-time code so it never appears in a browser URL.
 
 ## API
 
-| Method and path                                  | Description                                                                                                                                                                                                        |
-| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `GET /health`                                    | Status and Kroger mode                                                                                                                                                                                             |
-| `GET /stores?zip=45202&limit=10`                 | Kroger-family stores near a ZIP code                                                                                                                                                                               |
-| `GET /recipes?mealType=&diets=a,b&trending=true` | Recipe summaries with derived diet tags                                                                                                                                                                            |
-| `GET /recipes/:id`                               | Full recipe: ingredients, steps, nutrition per serving, creator credit                                                                                                                                             |
-| `GET /prices?locationId=&productIds=a,b`         | Prices at a store with status `ok`, `substituted`, `unavailable` or `unmapped`, plus `fetchedAt` and `stale`                                                                                                       |
-| `GET /recipes/:id/cost?locationId=&servings=`    | Cost to cook a recipe: whole packages, staples once, substitutes applied, unavailable items flagged, and `pricesAsOf`                                                                                              |
-| `POST /plans`                                    | Plan a week. Body: `locationId`, `budgetCents`, `members` (`name`, `dailyCalories`, `restrictions`), optional `ownedStaples` and `seed`. Returns meals, calories per person and a shopping list grouped by section |
-| `POST /plans/evaluate`                           | Re-score a user-edited plan (`selection`), which may include Discover recipes; `notPriced` lists their ingredients missing at the store                                                                            |
-| `POST /plans/swap-options`                       | Every recipe for one slot with the resulting cost, budget left and calories; over-budget options are flagged, not hidden                                                                                           |
-| `GET /discover?query=&diets=&offset=`            | Search Spoonacular recipes (10 per page), filtered by diet tags. 503 when no key is set                                                                                                                            |
-| `GET /discover/:id`                              | One Spoonacular recipe, fetched live: servings, calories per serving, ingredients, steps, source name and link                                                                                                     |
-| `GET /kroger/connect?returnTo=`                  | Start Kroger sign-in; redirects to Kroger, then back into the app with a one-time code                                                                                                                             |
-| `GET /kroger/callback`                           | Where Kroger returns the shopper (the registered redirect URI)                                                                                                                                                     |
-| `POST /kroger/session`                           | Swap the one-time code for a session id                                                                                                                                                                            |
-| `GET /kroger/session`, `DELETE /kroger/session`  | Check or end a Kroger sign-in (session id as a Bearer token)                                                                                                                                                       |
-| `POST /cart`                                     | Add `items` (`productId`, `quantity`) to the shopper's Kroger cart for pickup; lists products not yet matched to Kroger                                                                                            |
+| Method and path                                  | Description                                                                                                                                                                                                                                                          |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /health`                                    | Status and Kroger mode                                                                                                                                                                                                                                               |
+| `GET /stores?zip=45202&limit=10`                 | Kroger-family stores near a ZIP code                                                                                                                                                                                                                                 |
+| `GET /recipes?mealType=&diets=a,b&trending=true` | Recipe summaries with derived diet tags                                                                                                                                                                                                                              |
+| `GET /recipes/:id`                               | Full recipe: ingredients, steps, nutrition per serving, creator credit                                                                                                                                                                                               |
+| `GET /prices?locationId=&productIds=a,b`         | Prices at a store with status `ok`, `substituted`, `unavailable` or `unmapped`, plus `fetchedAt` and `stale`                                                                                                                                                         |
+| `GET /recipes/:id/cost?locationId=&servings=`    | Cost to cook a recipe: whole packages, staples once, substitutes applied, unavailable items flagged, and `pricesAsOf`                                                                                                                                                |
+| `POST /plans`                                    | Plan a week. Body: `locationId`, `budgetCents`, `members` (`name`, `dailyCalories`, `restrictions`), optional `ownedStaples`, `onHand` (product ids already at home this week) and `seed`. Returns meals, calories per person and a shopping list grouped by section |
+| `POST /plans/evaluate`                           | Re-score a user-edited plan (`selection`), which may include Discover recipes; `notPriced` lists their ingredients missing at the store                                                                                                                              |
+| `POST /plans/swap-options`                       | Every recipe for one slot with the resulting cost, budget left and calories; over-budget options are flagged, not hidden                                                                                                                                             |
+| `GET /discover?query=&diets=&offset=`            | Search Spoonacular recipes (10 per page), filtered by diet tags. 503 when no key is set                                                                                                                                                                              |
+| `GET /discover/:id`                              | One Spoonacular recipe, fetched live: servings, calories per serving, ingredients, steps, source name and link                                                                                                                                                       |
+| `GET /kroger/connect?returnTo=`                  | Start Kroger sign-in; redirects to Kroger, then back into the app with a one-time code                                                                                                                                                                               |
+| `GET /kroger/callback`                           | Where Kroger returns the shopper (the registered redirect URI)                                                                                                                                                                                                       |
+| `POST /kroger/session`                           | Swap the one-time code for a session id                                                                                                                                                                                                                              |
+| `GET /kroger/session`, `DELETE /kroger/session`  | Check or end a Kroger sign-in (session id as a Bearer token)                                                                                                                                                                                                         |
+| `POST /cart`                                     | Add `items` (`productId`, `quantity`) to the shopper's Kroger cart for pickup; lists products not yet matched to Kroger                                                                                                                                              |
 
 ## Testing
 
