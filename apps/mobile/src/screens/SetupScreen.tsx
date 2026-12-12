@@ -4,9 +4,11 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { Member, Store } from '../api/types';
 import { Chip } from '../components/Chip';
+import { GoalPicker } from '../components/GoalPicker';
 import { StoreOption } from '../components/StoreOption';
 import { Banner, Button, Card } from '../components/ui';
 import { useApp, type Profile } from '../state/AppState';
+import { draftFromGoal, goalErrors, goalFromDraft, type GoalDraft } from '../state/goals';
 import { colors, fonts, radius, space, text } from '../theme';
 
 export const DIET_LABELS: Record<DietTag, string> = {
@@ -39,7 +41,13 @@ interface MemberDraft {
   name: string;
   calories: string;
   restrictions: DietTag[];
+  /** Optional in drafts made elsewhere (onboarding); missing means calories only. */
+  goal?: GoalDraft;
+  /** Stable React key, so a row keeps its own state when someone above it is removed. */
+  key?: number;
 }
+
+let nextKey = 0;
 
 export interface FieldErrors {
   budget: string | null;
@@ -70,6 +78,7 @@ export function fieldErrors(
       const cal = Number(m.calories);
       if (!Number.isInteger(cal) || cal < 500 || cal > 6000)
         errors.push(`${who}'s daily calories must be 500 to 6,000.`);
+      if (m.goal) errors.push(...goalErrors(m.goal, who));
       return errors;
     }),
     store: store ? null : 'Choose your Kroger store.',
@@ -108,6 +117,8 @@ function SetupForm() {
       name: m.name,
       calories: String(m.dailyCalories),
       restrictions: [...m.restrictions],
+      goal: draftFromGoal(m.goal),
+      key: nextKey++,
     })),
   );
   const [zip, setZip] = useState(profile.zip);
@@ -151,11 +162,15 @@ function SetupForm() {
     }
     const next: Profile = {
       budgetCents: Math.round(Number(budget) * 100),
-      members: members.map<Member>((m) => ({
-        name: m.name.trim(),
-        dailyCalories: Number(m.calories),
-        restrictions: m.restrictions,
-      })),
+      members: members.map<Member>((m) => {
+        const goal = m.goal && goalFromDraft(m.goal);
+        return {
+          name: m.name.trim(),
+          dailyCalories: Number(m.calories),
+          restrictions: m.restrictions,
+          ...(goal ? { goal } : {}),
+        };
+      }),
       zip,
       store,
       ownedStaples: owned,
@@ -190,7 +205,7 @@ function SetupForm() {
         <Text style={text.overline}>Who's eating</Text>
         <Text style={text.muted}>Meals are shared, so they'll suit everyone's diet.</Text>
         {members.map((m, i) => (
-          <View key={i} style={[styles.member, i === 0 && { borderTopWidth: 0 }]}>
+          <View key={m.key ?? i} style={[styles.member, i === 0 && { borderTopWidth: 0 }]}>
             <View style={styles.row}>
               <TextInput
                 accessibilityLabel={`Person ${i + 1} name`}
@@ -200,13 +215,13 @@ function SetupForm() {
                 style={[styles.input, { flex: 2 }]}
               />
               <TextInput
-                accessibilityLabel={`Person ${i + 1} daily calories`}
+                accessibilityLabel={`Person ${i + 1} ${m.goal?.goal ? 'maintenance' : 'daily'} calories`}
                 keyboardType="number-pad"
                 value={m.calories}
                 onChangeText={(calories) => update(i, { calories })}
                 style={[styles.input, { flex: 1 }]}
               />
-              <Text style={text.muted}>cal/day</Text>
+              <Text style={text.muted}>{m.goal?.goal ? 'maintenance cal/day' : 'cal/day'}</Text>
             </View>
             {showErrors &&
               fields.members[i]?.map((message) => <FieldError key={message} message={message} />)}
@@ -220,6 +235,12 @@ function SetupForm() {
                 />
               ))}
             </View>
+            <GoalPicker
+              who={m.name.trim() || `Person ${i + 1}`}
+              calories={m.calories}
+              draft={m.goal ?? draftFromGoal(undefined)}
+              onChange={(goal) => update(i, { goal })}
+            />
             {members.length > 1 && (
               <Pressable
                 accessibilityRole="button"
@@ -237,7 +258,16 @@ function SetupForm() {
           variant="secondary"
           label="Add person"
           onPress={() =>
-            setMembers((ms) => [...ms, { name: '', calories: '2000', restrictions: [] }])
+            setMembers((ms) => [
+              ...ms,
+              {
+                name: '',
+                calories: '2000',
+                restrictions: [],
+                goal: draftFromGoal(undefined),
+                key: nextKey++,
+              },
+            ])
           }
         />
       </Card>
