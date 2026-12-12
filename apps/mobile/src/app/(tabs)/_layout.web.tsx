@@ -46,6 +46,10 @@ export default function TabsLayout() {
         options={{ title: 'This week', tabBarIcon: icon('calendar-outline', 'calendar') }}
       />
       <Tabs.Screen
+        name="today"
+        options={{ title: 'Today', tabBarIcon: icon('restaurant-outline', 'restaurant') }}
+      />
+      <Tabs.Screen
         name="shopping"
         options={{ title: 'Shopping list', tabBarIcon: icon('cart-outline', 'cart') }}
       />
