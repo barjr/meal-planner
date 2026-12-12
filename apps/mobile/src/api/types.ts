@@ -45,6 +45,8 @@ export interface Meal {
   /** Calories for everyone at this meal. */
   calories: number;
   caloriesPerServing: number;
+  /** One serving's calories and macros. Missing from plans saved by older versions. */
+  nutritionPerServing?: { calories: number; proteinG: number; carbsG: number; fatG: number };
   /** What one serving looks like, e.g. "1 1/2 cups" or "2 tacos". */
   servingSize: string | null;
 }

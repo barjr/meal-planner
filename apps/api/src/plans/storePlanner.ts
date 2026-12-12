@@ -278,6 +278,8 @@ function present(ev: PlanEvaluation, catalog: StoreCatalog) {
       name: recipes.get(m.recipeId)!.name,
       calories: Math.round(m.calories),
       caloriesPerServing: recipes.get(m.recipeId)!.nutrition.calories,
+      /** One serving's calories and macros, so the app can log a meal as eaten. */
+      nutritionPerServing: recipes.get(m.recipeId)!.nutrition,
       servingSize: recipes.get(m.recipeId)!.servingSize ?? null,
     })),
     shoppingList: {
