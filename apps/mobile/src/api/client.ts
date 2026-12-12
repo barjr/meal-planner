@@ -4,9 +4,12 @@ import type {
   CartResult,
   DiscoverRecipe,
   DiscoverSummary,
+  NewRecipe,
   PlanRequest,
   PlanResponse,
   Recipe,
+  RecipeDraft,
+  RecipePreview,
   RecipeSummary,
   Selection,
   Store,
@@ -69,6 +72,21 @@ export function createApi(baseUrl: string = apiBaseUrl(), fetchFn: FetchFn = fet
       request<{ recipes: RecipeSummary[] }>('/recipes?trending=true').then((r) => r.recipes),
     getRecipe: (id: string) =>
       request<{ recipe: Recipe }>(`/recipes/${encodeURIComponent(id)}`).then((r) => r.recipe),
+
+    // The user's own recipes. Import reads one pasted link; the server keeps only the
+    // title, ingredients and servings, and links back to the page for the steps.
+    listMyRecipes: () =>
+      request<{ recipes: RecipeSummary[] }>('/recipes?origin=user').then((r) => r.recipes),
+    importRecipe: (url: string) =>
+      post<{ draft: RecipeDraft }>('/recipes/import', { url }).then((r) => r.draft),
+    previewRecipe: (body: { locationId: string; servings: number; ingredients: string[] }) =>
+      post<RecipePreview>('/recipes/preview', body),
+    createRecipe: (body: NewRecipe) =>
+      post<{ recipe: Recipe }>('/recipes', body).then((r) => r.recipe),
+    deleteRecipe: (id: string) =>
+      request<unknown>(`/recipes/${encodeURIComponent(id)}`, { method: 'DELETE' }).then(
+        () => undefined,
+      ),
     createPlan: (req: PlanRequest) => post<PlanResponse>('/plans', req),
     evaluatePlan: (req: PlanRequest, selection: Selection) =>
       post<PlanResponse>('/plans/evaluate', { ...req, selection }),

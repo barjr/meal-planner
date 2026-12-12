@@ -52,6 +52,7 @@ export default function RootLayout() {
           <Stack.Screen name="(tabs)" options={{ headerShown: false, title: 'Back' }} />
           <Stack.Screen name="swap/[day]/[meal]" options={{ title: 'Swap a meal' }} />
           <Stack.Screen name="recipe/[id]" options={{ title: 'Recipe' }} />
+          <Stack.Screen name="add-recipe" options={{ title: 'Add a recipe' }} />
           <Stack.Screen name="kroger-connected" options={{ headerShown: false }} />
           {/* Setup has its own Back and Skip, so no header and no swipe away mid-step. */}
           <Stack.Screen
