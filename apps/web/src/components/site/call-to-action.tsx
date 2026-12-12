@@ -5,10 +5,7 @@ import { REPO_URL } from '@/content/site';
 export function CallToAction() {
   return (
     <section aria-labelledby="cta-title" className="mx-auto max-w-6xl px-6 py-28">
-      <Reveal
-        variant="section"
-        className="relative overflow-hidden rounded-[28px] bg-ink px-6 py-16 text-center text-white sm:px-10"
-      >
+      <Reveal className="relative overflow-hidden rounded-[28px] bg-ink px-6 py-16 text-center text-white sm:px-10">
         <div
           className="absolute left-1/2 top-[-120px] h-[280px] w-[560px] max-w-full -translate-x-1/2 bg-[radial-gradient(closest-side,rgb(52_211_153/0.35),transparent)]"
           aria-hidden="true"

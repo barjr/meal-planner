@@ -49,6 +49,9 @@
 }
 
 @layer base {
+  html {
+    scroll-behavior: smooth;
+  }
   body {
     @apply bg-background text-foreground font-sans antialiased;
   }
@@ -66,58 +69,14 @@
   mask-image: radial-gradient(ellipse 70% 60% at 50% 30%, #000 40%, transparent 100%);
 }
 
-/*
- * Scroll reveal (see components/ui/reveal.tsx). Elements start visible ("static");
- * once JavaScript runs they are "hidden" until scrolled into view, then "shown".
- */
-[data-reveal] {
-  transition:
-    opacity 0.8s cubic-bezier(0.22, 1, 0.36, 1),
-    transform 0.8s cubic-bezier(0.22, 1, 0.36, 1);
-}
-[data-reveal='hidden'] {
-  opacity: 0;
-}
-/* A whole section glides up as one piece, a little slower than the items inside it. */
-[data-reveal][data-variant='section'] {
-  transition-duration: 1.1s;
-}
-[data-reveal='hidden'][data-variant='section'] {
-  transform: translateY(72px);
-}
-/* Items inside a section then cascade in after it. */
-[data-reveal='hidden'][data-variant='up'] {
-  transform: translateY(32px);
-}
-[data-reveal='hidden'][data-variant='left'] {
-  transform: translateX(-40px);
-}
-[data-reveal='hidden'][data-variant='right'] {
-  transform: translateX(40px);
-}
-[data-reveal='hidden'][data-variant='scale'] {
-  transform: translateY(24px) scale(0.95);
-}
-
-/*
- * "Reduce motion" (Windows: Settings > Accessibility > Visual effects > Animation
- * effects off): keep the fades so the page still feels alive, but drop all movement.
- */
 @media (prefers-reduced-motion: reduce) {
-  [data-reveal] {
-    transform: none !important;
-    transition: opacity 0.8s ease-out;
+  html {
+    scroll-behavior: auto;
   }
-  .animate-fade-up {
-    animation-name: fade-in;
-  }
-  .animate-float {
-    animation: none;
-  }
-}
-
-@keyframes fade-in {
-  from {
-    opacity: 0;
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
   }
 }

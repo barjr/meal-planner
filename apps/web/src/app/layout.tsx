@@ -1,10 +1,7 @@
 import type { Metadata } from 'next';
 import { Inter, Plus_Jakarta_Sans } from 'next/font/google';
 
-import 'lenis/dist/lenis.css';
 import './globals.css';
-
-import { SmoothScroll } from '@/components/ui/smooth-scroll';
 
 const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
 const jakarta = Plus_Jakarta_Sans({
@@ -22,10 +19,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={`${inter.variable} ${jakarta.variable}`}>
-      <body>
-        <SmoothScroll />
-        {children}
-      </body>
+      <body>{children}</body>
     </html>
   );
 }

@@ -3,45 +3,56 @@
 import * as React from 'react';
 
 import { cn } from '@/lib/utils';
-import { useInView } from '@/lib/use-in-view';
-
-export type RevealVariant = 'section' | 'up' | 'left' | 'right' | 'scale';
 
 type RevealProps = {
   children: React.ReactNode;
   className?: string;
   /** Delay in ms, for staggering items in a row or grid. */
   delay?: number;
-  /** Direction the content arrives from. */
-  variant?: RevealVariant;
   /** Rendered element. Defaults to a div. */
   as?: 'div' | 'li' | 'section';
 };
 
 /**
- * Use `variant="section"` around a whole section so it glides in as one piece, and the
- * smaller variants inside it to cascade its items.
+ * Fades and lifts its children into place the first time they scroll into view.
  *
- * Slides, scales and fades its children into place the first time they scroll into
- * view. The motion itself lives in globals.css (`[data-reveal]`): with "reduce motion"
- * turned on in the OS, content still fades in but does not move.
+ * Content is visible by default and only hidden once JavaScript has run, so the page
+ * still reads with scripts off, and the animation is skipped for people who ask for
+ * reduced motion.
  */
-export function Reveal({
-  children,
-  className,
-  delay = 0,
-  variant = 'up',
-  as: Tag = 'div',
-}: RevealProps) {
-  const [ref, state] = useInView<HTMLElement>();
+export function Reveal({ children, className, delay = 0, as: Tag = 'div' }: RevealProps) {
+  const ref = React.useRef<HTMLElement>(null);
+  const [state, setState] = React.useState<'static' | 'hidden' | 'shown'>('static');
+
+  React.useEffect(() => {
+    const node = ref.current;
+    if (!node || typeof IntersectionObserver === 'undefined') return;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+
+    setState('hidden');
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setState('shown');
+          observer.disconnect();
+        }
+      },
+      { rootMargin: '0px 0px -10% 0px', threshold: 0.15 },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
 
   return (
     <Tag
       ref={ref as React.Ref<never>}
       data-reveal={state}
-      data-variant={variant}
       style={state === 'static' ? undefined : { transitionDelay: `${delay}ms` }}
-      className={cn(className)}
+      className={cn(
+        'transition-[opacity,transform,filter] duration-700 ease-[cubic-bezier(0.16,1,0.3,1)]',
+        state === 'hidden' && 'translate-y-6 opacity-0 blur-[2px]',
+        className,
+      )}
     >
       {children}
     </Tag>
