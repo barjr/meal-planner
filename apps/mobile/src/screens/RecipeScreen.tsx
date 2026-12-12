@@ -3,6 +3,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { Recipe, Selection } from '../api/types';
+import { confirmDestructive } from '../components/confirm';
 import { TikTokEmbed } from '../components/TikTokEmbed';
 import { Badge, Banner, Button, Card } from '../components/ui';
 import { useApp } from '../state/AppState';
@@ -25,7 +26,6 @@ export function RecipeScreen() {
   const { api, state } = useApp();
   const [recipe, setRecipe] = useState<Recipe | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
@@ -152,8 +152,9 @@ export function RecipeScreen() {
         <Card style={styles.listCard}>
           {recipe.ingredients.map((i, idx) => (
             <View key={i.productId} style={[styles.ingredient, idx > 0 && styles.divider]}>
+              {/* The amount to use leads, like a cookbook; the store product follows. */}
+              <Text style={styles.amount}>{i.display}</Text>
               <Text style={[text.body, { flex: 1 }]}>{i.name}</Text>
-              <Text style={text.muted}>{i.display}</Text>
             </View>
           ))}
         </Card>
@@ -187,17 +188,19 @@ export function RecipeScreen() {
             <Text style={text.muted}>
               This recipe is in your week. Swap it out before deleting it.
             </Text>
-          ) : confirmDelete ? (
-            <>
-              <Text style={text.body}>Delete this recipe? This can't be undone.</Text>
-              <Button label="Delete for good" busy={deleting} onPress={remove} />
-              <Button label="Keep it" variant="secondary" onPress={() => setConfirmDelete(false)} />
-            </>
           ) : (
             <Button
               label="Delete recipe"
-              variant="secondary"
-              onPress={() => setConfirmDelete(true)}
+              variant="destructive"
+              busy={deleting}
+              onPress={() =>
+                confirmDestructive({
+                  title: 'Delete this recipe?',
+                  message: "It can't be undone.",
+                  confirmLabel: 'Delete',
+                  onConfirm: () => void remove(),
+                })
+              }
             />
           )}
           {deleteError && <Banner tone="danger">{deleteError}</Banner>}
@@ -242,9 +245,15 @@ const styles = StyleSheet.create({
   servingTitle: { fontFamily: fonts.semibold, fontSize: 16, color: colors.primaryPressed },
   sectionTitle: { fontFamily: fonts.displayBold, fontSize: 18, color: colors.text },
   listCard: { paddingVertical: space.xs, gap: 0 },
+  amount: {
+    width: 104,
+    fontFamily: fonts.semibold,
+    fontSize: 15,
+    color: colors.text,
+  },
   ingredient: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     gap: space.md,
     paddingVertical: space.md,
   },
