@@ -44,11 +44,10 @@ export function Button({
         (disabled || busy) && styles.disabled,
       ]}
     >
-      {busy ? (
-        <ActivityIndicator color={labelColor} />
-      ) : (
-        <Text style={[styles.buttonText, { color: labelColor }]}>{label}</Text>
-      )}
+      {/* The label stays laid out while busy, hidden under the spinner, so the button
+          keeps its size instead of shrinking around the spinner. */}
+      <Text style={[styles.buttonText, { color: labelColor }, busy && styles.hidden]}>{label}</Text>
+      {busy && <ActivityIndicator color={labelColor} style={styles.spinner} />}
     </Pressable>
   );
 }
@@ -137,6 +136,8 @@ const styles = StyleSheet.create({
   secondaryPressed: { backgroundColor: colors.surfaceMuted },
   disabled: { opacity: 0.5 },
   buttonText: { fontFamily: fonts.semibold, fontSize: 16 },
+  hidden: { opacity: 0 },
+  spinner: { position: 'absolute' },
   card: {
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
