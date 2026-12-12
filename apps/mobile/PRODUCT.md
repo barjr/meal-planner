@@ -32,7 +32,7 @@ Used on an iPhone or Android phone, typically once a week when planning, then ag
 - Discover: recipe search (Spoonacular), saved recipes, a hand-curated Trending collection.
 - Your own recipes: added by hand or from a pasted link, matched to store products, calories estimated from USDA data.
 - TikTok creator credit: "Recipe by @creator" with the original video in TikTok's official embed player. Steps are in the app's own words. No scraping or automatic trend detection.
-- Kroger-family stores only. Single local profile, no accounts. Expo / React Native, TypeScript.
+- Kroger-family stores only. Single local profile, no app accounts (Kroger sign-in is only for the cart). Expo / React Native, TypeScript.
 - Terminology: "budget left", "calories planned", "swap", "I have this", "Trending".
 
 ## Brand Commitments

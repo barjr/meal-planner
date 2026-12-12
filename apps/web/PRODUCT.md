@@ -20,11 +20,11 @@ The app plans a household's week at or under a grocery budget using live prices 
 
 ## Operating Context
 
-Static Next.js export (App Router), Tailwind CSS v4 and shadcn/ui conventions. All copy, stats and links live in `src/content/site.ts`. Colours and fonts match the mobile app's theme. The page is deliberately static, with no animations; hover states change colour only.
+Static Next.js export (App Router), Tailwind CSS v4 and shadcn/ui conventions. All copy, stats and links live in `src/content/site.ts`. The page is deliberately static, with no animations.
 
 ## Capabilities and Constraints
 
-- Sections: navbar, hero with real app screens, stats, features, how it works, call to action.
+- One-page landing site; content lives in `src/content/site.ts`.
 - No animations (a deliberate decision by the owner).
 - Product facts and terminology follow `apps/mobile/PRODUCT.md`.
 
