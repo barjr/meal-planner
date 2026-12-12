@@ -47,7 +47,7 @@ describe('DiscoverScreen', () => {
       state: { profile: { ...vegetarianHousehold, store: null } },
     });
     await fireEvent.changeText(screen.getByLabelText('Search recipes'), 'pasta');
-    await fireEvent.press(screen.getByRole('button', { name: 'Search' }));
+    await fireEvent(screen.getByLabelText('Search recipes'), 'submitEditing');
     expect(api.searchRecipes).toHaveBeenCalledWith('pasta', ['vegetarian'], 0);
     expect(await screen.findByText('1 recipes found')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Open Bruschetta pasta' }));
@@ -84,9 +84,23 @@ describe('DiscoverScreen', () => {
     });
     await fireEvent(screen.getByLabelText("Match your household's diets"), 'valueChange', false);
     await fireEvent.changeText(screen.getByLabelText('Search recipes'), 'soup');
-    await fireEvent.press(screen.getByRole('button', { name: 'Search' }));
+    await fireEvent(screen.getByLabelText('Search recipes'), 'submitEditing');
     expect(api.searchRecipes).toHaveBeenCalledWith('soup', [], 0);
     expect(await screen.findByText('No recipes matched. Try another search.')).toBeTruthy();
+  });
+
+  it('searches again when the diet switch changes with results on screen', async () => {
+    const api = fakeApi();
+    await renderWithState(<DiscoverScreen />, {
+      api,
+      state: { profile: { ...vegetarianHousehold, store: null } },
+    });
+    await fireEvent.changeText(screen.getByLabelText('Search recipes'), 'soup');
+    await fireEvent(screen.getByLabelText('Search recipes'), 'submitEditing');
+    await screen.findByText('No recipes matched. Try another search.');
+    await fireEvent(screen.getByLabelText("Match your household's diets"), 'valueChange', false);
+    await waitFor(() => expect(api.searchRecipes).toHaveBeenLastCalledWith('soup', [], 0));
+    expect(api.searchRecipes).toHaveBeenCalledTimes(2);
   });
 
   it('shows saved recipes before a search, and the server error when search fails', async () => {
@@ -100,7 +114,7 @@ describe('DiscoverScreen', () => {
     await renderWithState(<DiscoverScreen />, { api });
     expect(await screen.findByText('Saved soup')).toBeTruthy();
     await fireEvent.changeText(screen.getByLabelText('Search recipes'), 'soup');
-    await fireEvent.press(screen.getByRole('button', { name: 'Search' }));
+    await fireEvent(screen.getByLabelText('Search recipes'), 'submitEditing');
     expect(await screen.findByText('Recipe discovery is not set up yet.')).toBeTruthy();
   });
 

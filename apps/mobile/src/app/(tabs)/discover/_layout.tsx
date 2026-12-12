@@ -7,7 +7,7 @@ export default function Layout() {
   return (
     <Stack screenOptions={{ contentStyle: { backgroundColor: colors.background } }}>
       <Stack.Screen name="index" options={{ ...tabRootHeaderOptions, title: 'Discover' }} />
-      <Stack.Screen name="[id]" options={{ ...headerOptions, title: 'Recipe' }} />
+      <Stack.Screen name="[id]" options={{ ...headerOptions, title: '' }} />
     </Stack>
   );
 }

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { Member, Store } from '../api/types';
 import { Chip } from '../components/Chip';
+import { StoreOption } from '../components/StoreOption';
 import { Banner, Button, Card } from '../components/ui';
 import { useApp, type Profile } from '../state/AppState';
 import { colors, fonts, radius, space, text } from '../theme';
@@ -40,21 +41,53 @@ interface MemberDraft {
   restrictions: DietTag[];
 }
 
-export function validate(budget: string, members: MemberDraft[], store: Store | null): string[] {
-  const errors: string[] = [];
+export interface FieldErrors {
+  budget: string | null;
+  /** "Add at least one person." when the household is empty. */
+  household: string | null;
+  /** Each person's problems, in the order of the form. */
+  members: string[][];
+  store: string | null;
+}
+
+/** What's wrong with the form, by field, so each message can sit next to its field. */
+export function fieldErrors(
+  budget: string,
+  members: MemberDraft[],
+  store: Store | null,
+): FieldErrors {
   const dollars = Number(budget);
-  if (!budget.trim() || !Number.isFinite(dollars) || dollars < 1)
-    errors.push('Enter a weekly budget of at least $1.');
-  if (members.length === 0) errors.push('Add at least one person.');
-  members.forEach((m, i) => {
-    const who = m.name.trim() || `Person ${i + 1}`;
-    if (!m.name.trim()) errors.push(`Person ${i + 1} needs a name.`);
-    const cal = Number(m.calories);
-    if (!Number.isInteger(cal) || cal < 500 || cal > 6000)
-      errors.push(`${who}'s daily calories must be 500 to 6,000.`);
-  });
-  if (!store) errors.push('Choose your Kroger store.');
-  return errors;
+  return {
+    budget:
+      !budget.trim() || !Number.isFinite(dollars) || dollars < 1
+        ? 'Enter a weekly budget of at least $1.'
+        : null,
+    household: members.length === 0 ? 'Add at least one person.' : null,
+    members: members.map((m, i) => {
+      const errors: string[] = [];
+      const who = m.name.trim() || `Person ${i + 1}`;
+      if (!m.name.trim()) errors.push(`Person ${i + 1} needs a name.`);
+      const cal = Number(m.calories);
+      if (!Number.isInteger(cal) || cal < 500 || cal > 6000)
+        errors.push(`${who}'s daily calories must be 500 to 6,000.`);
+      return errors;
+    }),
+    store: store ? null : 'Choose your Kroger store.',
+  };
+}
+
+/** Every problem with the form, in the order of its fields. Empty when it can be saved. */
+export function validate(budget: string, members: MemberDraft[], store: Store | null): string[] {
+  const f = fieldErrors(budget, members, store);
+  return [f.budget, f.household, ...f.members.flat(), f.store].filter(
+    (e): e is string => e !== null,
+  );
+}
+
+/** A problem shown right under its field once the person has tried to save. */
+function FieldError({ message }: { message: string | null | undefined }) {
+  if (!message) return null;
+  return <Text style={text.danger}>{message}</Text>;
 }
 
 export function SetupScreen() {
@@ -86,6 +119,8 @@ function SetupForm() {
   const [showErrors, setShowErrors] = useState(false);
 
   const errors = validate(budget, members, store);
+  const fields = fieldErrors(budget, members, store);
+  const shown = (message: string | null) => (showErrors ? message : null);
   const update = (i: number, patch: Partial<MemberDraft>) =>
     setMembers((ms) => ms.map((m, j) => (j === i ? { ...m, ...patch } : m)));
   const toggle = <T,>(list: T[], item: T) =>
@@ -148,6 +183,7 @@ function SetupForm() {
             style={styles.budgetInput}
           />
         </View>
+        <FieldError message={shown(fields.budget)} />
       </Card>
 
       <Card>
@@ -172,6 +208,8 @@ function SetupForm() {
               />
               <Text style={text.muted}>cal/day</Text>
             </View>
+            {showErrors &&
+              fields.members[i]?.map((message) => <FieldError key={message} message={message} />)}
             <View style={styles.chips}>
               {DIET_TAGS.map((tag) => (
                 <Chip
@@ -219,14 +257,20 @@ function SetupForm() {
           <Button label="Find stores" variant="secondary" onPress={findStores} busy={searching} />
         </View>
         {storeError && <Text style={text.danger}>{storeError}</Text>}
-        {stores.map((s) => (
-          <Chip
-            key={s.locationId}
-            label={`${s.name} · ${s.address.line1}, ${s.address.city}`}
-            selected={store?.locationId === s.locationId}
-            onPress={() => setStore(s)}
-          />
-        ))}
+        {stores.length > 0 && (
+          <View accessibilityRole="radiogroup" style={{ marginTop: space.xs }}>
+            {stores.map((s, i) => (
+              <StoreOption
+                key={s.locationId}
+                store={s}
+                first={i === 0}
+                selected={store?.locationId === s.locationId}
+                onPress={() => setStore(s)}
+              />
+            ))}
+          </View>
+        )}
+        <FieldError message={shown(fields.store)} />
       </Card>
 
       <Card>
@@ -244,16 +288,23 @@ function SetupForm() {
         </View>
       </Card>
 
-      {showErrors && errors.length > 0 && <Banner tone="danger">{errors.join('\n')}</Banner>}
+      {showErrors && errors.length > 0 && (
+        <Banner tone="danger">
+          {errors.length === 1 ? errors[0] : `${errors.length} things to fix: ${errors.join(' ')}`}
+        </Banner>
+      )}
       <Button label="Save and plan my week" onPress={save} />
-      <Button
-        label="Run setup again"
-        variant="secondary"
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Run setup again"
         onPress={() => {
           startOnboarding(1);
           router.push('/onboarding');
         }}
-      />
+        style={styles.quietLink}
+      >
+        <Text style={styles.quietLinkText}>Run setup again</Text>
+      </Pressable>
     </ScrollView>
   );
 }
@@ -300,5 +351,12 @@ const styles = StyleSheet.create({
   },
   remove: { alignSelf: 'flex-start', paddingVertical: space.xs },
   removeText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.danger },
+  quietLink: {
+    alignSelf: 'center',
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: space.md,
+  },
+  quietLinkText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.primary },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginTop: space.sm },
 });

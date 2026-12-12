@@ -1,5 +1,5 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
-import { Linking } from 'react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { Alert, Linking } from 'react-native';
 import type { Recipe, RecipePreview, Selection } from '../src/api/types';
 import { MyRecipes } from '../src/components/MyRecipes';
 import { AddRecipeScreen, linesOf } from '../src/screens/AddRecipeScreen';
@@ -184,9 +184,13 @@ describe('RecipeScreen for a user recipe', () => {
     setParams({ id: saved.id });
     const api = fakeApi({ getRecipe: jest.fn().mockResolvedValue(saved) });
     await renderWithState(<RecipeScreen />, { api });
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
     await fireEvent.press(await screen.findByRole('button', { name: 'Delete recipe' }));
     expect(api.deleteRecipe).not.toHaveBeenCalled();
-    await fireEvent.press(screen.getByRole('button', { name: 'Delete for good' }));
+    const [cancel, del] = alert.mock.calls[0]![2]!;
+    expect(cancel!.style).toBe('cancel');
+    expect(del).toMatchObject({ text: 'Delete', style: 'destructive' });
+    await act(() => del!.onPress?.());
     await waitFor(() => expect(router.back).toHaveBeenCalled());
     expect(api.deleteRecipe).toHaveBeenCalledWith(saved.id);
   });

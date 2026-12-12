@@ -3,6 +3,7 @@ import type { DietTag } from '@meal-planner/core';
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import {
+  ActivityIndicator,
   FlatList,
   Image,
   Keyboard,
@@ -92,15 +93,15 @@ export function DiscoverScreen() {
     [state.profile.members],
   );
 
-  async function search(offset = 0) {
+  async function search(offset = 0, match = matchDiets) {
     const q = query.trim();
-    if (q.length < 2) return;
+    if (q.length < 2 || busy) return;
     // Put the keyboard away so the results and the tab bar are in view.
     Keyboard.dismiss();
     setBusy(true);
     setError(null);
     try {
-      const res = await api.searchRecipes(q, matchDiets ? diets : [], offset);
+      const res = await api.searchRecipes(q, match ? diets : [], offset);
       setResults(offset === 0 ? res.results : [...(results ?? []), ...res.results]);
       setTotal(res.total);
     } catch (err) {
@@ -154,7 +155,9 @@ export function DiscoverScreen() {
               autoCorrect={false}
               style={styles.input}
             />
-            {query.length > 0 && (
+            {busy ? (
+              <ActivityIndicator color={colors.primary} accessibilityLabel="Searching" />
+            ) : query.length > 0 ? (
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Clear search"
@@ -163,7 +166,7 @@ export function DiscoverScreen() {
               >
                 <Ionicons name="close-circle" size={18} color={colors.subtle} />
               </Pressable>
-            )}
+            ) : null}
           </View>
           {diets.length > 0 && (
             <View style={styles.switchRow}>
@@ -173,16 +176,15 @@ export function DiscoverScreen() {
               <Switch
                 accessibilityLabel="Match your household's diets"
                 value={matchDiets}
-                onValueChange={setMatchDiets}
+                onValueChange={(on) => {
+                  setMatchDiets(on);
+                  // Refresh results already on screen, since there's no Search button.
+                  if (results) void search(0, on);
+                }}
               />
             </View>
           )}
-          <Button
-            label="Search"
-            onPress={() => search()}
-            busy={busy}
-            disabled={query.trim().length < 2}
-          />
+          {/* The keyboard's Search key runs the search, as in the platform's own apps. */}
           {error && <Banner tone="danger">{error}</Banner>}
           {!results && <MyRecipes />}
           {!results && <TrendingRecipes />}

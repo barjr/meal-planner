@@ -5,7 +5,7 @@ import { colors, fonts, radius, space } from '../theme';
 
 /**
  * Running "budget left" and "calories planned", shown on the week and swap screens.
- * Pass budgetCents to show how much of the budget is spent as a progress bar; pass
+ * Pass budgetCents to show how much of the budget is spent, as a bar and in words; pass
  * compareToCents to show the change against the current plan while previewing a swap.
  */
 export function TotalsBar({
@@ -41,11 +41,11 @@ export function TotalsBar({
             <Odometer
               testID="budget-left"
               value={formatCents(Math.abs(budgetLeftCents))}
-              style={[styles.value, over && { color: colors.inkWarning }]}
+              style={[styles.value, over && { color: colors.inkDanger }]}
             />
             {budgetNote && (
               <Text
-                style={[styles.note, { color: delta > 0 ? colors.inkAccent : colors.inkWarning }]}
+                style={[styles.note, { color: delta > 0 ? colors.inkAccent : colors.inkDanger }]}
               >
                 {budgetNote}
               </Text>
@@ -65,19 +65,24 @@ export function TotalsBar({
           </View>
         </View>
         {budgetCents !== undefined && (
-          <View
-            style={styles.track}
-            accessibilityRole="progressbar"
-            accessibilityLabel="Budget spent"
-            accessibilityValue={{ min: 0, max: 100, now: Math.round(spentRatio * 100) }}
-          >
+          <View style={styles.spent}>
             <View
-              style={[
-                styles.fill,
-                { width: `${spentRatio * 100}%` },
-                over && { backgroundColor: colors.inkWarning },
-              ]}
-            />
+              style={styles.track}
+              accessibilityRole="progressbar"
+              accessibilityLabel="Budget spent"
+              accessibilityValue={{ min: 0, max: 100, now: Math.round(spentRatio * 100) }}
+            >
+              <View
+                style={[
+                  styles.fill,
+                  { width: `${spentRatio * 100}%` },
+                  over && { backgroundColor: colors.inkDanger },
+                ]}
+              />
+            </View>
+            <Text style={styles.note}>
+              {formatCents(spentCents)} of {formatCents(budgetCents)} spent
+            </Text>
           </View>
         )}
       </View>
@@ -109,6 +114,7 @@ const styles = StyleSheet.create({
     color: colors.surface,
     fontVariant: ['tabular-nums'],
   },
+  spent: { gap: space.sm },
   noteRow: { flexDirection: 'row', alignItems: 'center' },
   note: { fontFamily: fonts.medium, fontSize: 12, lineHeight: 16, color: colors.inkMuted },
   track: {

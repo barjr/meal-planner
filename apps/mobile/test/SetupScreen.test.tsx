@@ -24,8 +24,24 @@ describe('SetupScreen', () => {
   it('shows what is missing instead of saving', async () => {
     await renderWithState(<SetupScreen />, { state: { profile: EMPTY_PROFILE } });
     await fireEvent.press(screen.getByRole('button', { name: 'Save and plan my week' }));
-    expect(screen.getByText(/Choose your Kroger store/)).toBeTruthy();
+    // Under the store field, and again in the summary above Save.
+    expect(screen.getAllByText(/Choose your Kroger store/)).toHaveLength(2);
     expect(router.navigate).not.toHaveBeenCalled();
+  });
+
+  it("shows a person's problems under that person, and counts them above Save", async () => {
+    await renderWithState(<SetupScreen />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Add person' }));
+    await fireEvent.changeText(screen.getByLabelText('Person 2 daily calories'), '90');
+    await fireEvent.press(screen.getByRole('button', { name: 'Save and plan my week' }));
+    expect(screen.getAllByText('Person 2 needs a name.')).toHaveLength(1);
+    expect(screen.getByText(/^2 things to fix: Person 2 needs a name\./)).toBeTruthy();
+    expect(router.navigate).not.toHaveBeenCalled();
+  });
+
+  it('keeps field errors hidden until you try to save', async () => {
+    await renderWithState(<SetupScreen />, { state: { profile: EMPTY_PROFILE } });
+    expect(screen.queryByText(/Choose your Kroger store/)).toBeNull();
   });
 
   it('finds stores by ZIP and lets you pick one', async () => {
@@ -34,7 +50,7 @@ describe('SetupScreen', () => {
     await fireEvent.changeText(screen.getByLabelText('ZIP code'), '45202');
     await fireEvent.press(screen.getByRole('button', { name: 'Find stores' }));
     expect(api.findStores).toHaveBeenCalledWith('45202');
-    const option = await screen.findByRole('checkbox', { name: /Kroger Marketplace/ });
+    const option = await screen.findByRole('radio', { name: /Kroger Marketplace/ });
     await fireEvent.press(option);
     expect(option.props.accessibilityState.checked).toBe(true);
   });

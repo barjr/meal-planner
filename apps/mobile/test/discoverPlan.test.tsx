@@ -150,7 +150,7 @@ describe('saving a week with Discover recipes', () => {
     expect(await screen.findByText("Couldn't update your week")).toBeTruthy();
     expect(screen.getByText("Today's recipe search limit is used up.")).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
-    expect(await screen.findByText('Spent this week')).toBeTruthy();
+    expect(await screen.findByText(/spent$/)).toBeTruthy();
   });
 });
 

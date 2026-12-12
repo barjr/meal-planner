@@ -19,11 +19,17 @@ export function Button({
 }: {
   label: string;
   onPress(): void;
-  variant?: 'primary' | 'secondary';
+  /** "destructive" is an outlined button with red text, for deleting or removing. */
+  variant?: 'primary' | 'secondary' | 'destructive';
   disabled?: boolean;
   busy?: boolean;
 }) {
   const primary = variant === 'primary';
+  const labelColor = primary
+    ? colors.primaryText
+    : variant === 'destructive'
+      ? colors.danger
+      : colors.text;
   return (
     <Pressable
       accessibilityRole="button"
@@ -39,11 +45,9 @@ export function Button({
       ]}
     >
       {busy ? (
-        <ActivityIndicator color={primary ? colors.primaryText : colors.text} />
+        <ActivityIndicator color={labelColor} />
       ) : (
-        <Text style={[styles.buttonText, { color: primary ? colors.primaryText : colors.text }]}>
-          {label}
-        </Text>
+        <Text style={[styles.buttonText, { color: labelColor }]}>{label}</Text>
       )}
     </Pressable>
   );

@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
+import { Alert } from 'react-native';
 import { servingLabel, todayIndex, weekDates, WeekScreen } from '../src/screens/WeekScreen';
 import { EMPTY_PROFILE } from '../src/state/AppState';
 import { fakeApi, planResponse, renderWithState, store } from './fixtures';
@@ -71,7 +72,7 @@ describe('WeekScreen', () => {
     expect(screen.getAllByRole('button', { name: /Tap to swap/ })).toHaveLength(4);
     expect(screen.getAllByRole('button', { name: /^Mon / })).toHaveLength(4);
     expect(screen.getByTestId('calories-planned')).toHaveTextContent('25,200');
-    expect(screen.getByText('$110.00 of $120.00')).toBeTruthy();
+    expect(screen.getByText('$110.00 of $120.00 spent')).toBeTruthy();
   });
 
   it("shows each day's snack, who eats how many, and each person's snacks a day", async () => {
@@ -156,12 +157,26 @@ describe('WeekScreen', () => {
     expect(router.navigate).toHaveBeenCalledWith('/setup');
   });
 
+  it('asks before planning a new week, and keeps the week on Cancel', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    const api = fakeApi();
+    await renderWithState(<WeekScreen />, { api, state: { plan: planResponse() } });
+    await fireEvent.press(screen.getByRole('button', { name: 'Plan a new week' }));
+    expect(alert).toHaveBeenCalledWith('Plan a new week?', expect.any(String), expect.any(Array));
+    const buttons = alert.mock.calls[0]![2]!;
+    expect(buttons.map((b) => b.style)).toEqual(['cancel', 'destructive']);
+    buttons[0]!.onPress?.();
+    expect(api.createPlan).not.toHaveBeenCalled();
+  });
+
   it('replaces the plan in place when planning a new week', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
     const api = fakeApi({
       createPlan: jest.fn().mockResolvedValue(planResponse({ budgetLeftCents: 2500 })),
     });
     await renderWithState(<WeekScreen />, { api, state: { plan: planResponse() } });
     await fireEvent.press(screen.getByRole('button', { name: 'Plan a new week' }));
+    await act(() => alert.mock.calls[0]![2]![1]!.onPress?.());
     await waitFor(() => expect(screen.getByTestId('budget-left')).toHaveTextContent('$25.00'));
     expect(router.push).not.toHaveBeenCalled();
     expect(router.navigate).not.toHaveBeenCalled();
