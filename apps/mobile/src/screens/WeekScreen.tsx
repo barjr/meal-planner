@@ -5,10 +5,12 @@ import { useState, type ComponentProps } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { Meal, Selection } from '../api/types';
 import { confirmDestructive } from '../components/confirm';
+import { MacroProgress } from '../components/MacroProgress';
 import { TotalsBar } from '../components/TotalsBar';
 import { Badge, Banner, Button, Card, EmptyState } from '../components/ui';
 import { isProfileComplete, useApp } from '../state/AppState';
 import { spoonacularIdOf } from '../state/discoverPlan';
+import { GOAL_LABELS } from '../state/goals';
 import { colors, DAY_FULL_NAMES, DAY_NAMES, fonts, radius, space, text } from '../theme';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
@@ -323,10 +325,15 @@ export function WeekScreen() {
         <Card>
           <Text style={text.overline}>Who's eating this week</Text>
           {plan.members.map((m) => (
-            <Text key={m.name} style={text.muted}>
-              {m.name}: {snackCount(m.snacksPerDay)} · {m.plannedCalories.toLocaleString('en-US')}{' '}
-              of {m.targetCalories.toLocaleString('en-US')} cal
-            </Text>
+            <View key={m.name}>
+              <Text style={text.muted}>
+                {m.name}
+                {m.goal ? ` (${GOAL_LABELS[m.goal].toLowerCase()})` : ''}:{' '}
+                {snackCount(m.snacksPerDay)} · {m.plannedCalories.toLocaleString('en-US')} of{' '}
+                {m.targetCalories.toLocaleString('en-US')} cal
+              </Text>
+              <MacroProgress member={m} />
+            </View>
           ))}
         </Card>
 

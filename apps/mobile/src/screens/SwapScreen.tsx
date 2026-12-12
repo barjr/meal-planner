@@ -32,8 +32,11 @@ export function withSwap(
  * Over-budget options lead with how far over they go instead.
  */
 export function optionSummary(
-  option: Pick<SwapOption, 'isCurrent' | 'overBudget' | 'budgetLeftCents' | 'caloriesPlanned'>,
-  current: { budgetLeftCents: number; caloriesPlanned: number },
+  option: Pick<
+    SwapOption,
+    'isCurrent' | 'overBudget' | 'budgetLeftCents' | 'caloriesPlanned' | 'proteinPlanned'
+  >,
+  current: { budgetLeftCents: number; caloriesPlanned: number; proteinPlanned?: number },
 ): string {
   if (option.isCurrent) return 'In your week now';
   const parts: string[] = [];
@@ -51,6 +54,11 @@ export function optionSummary(
       ? 'same calories'
       : `${cal > 0 ? '+' : '−'}${Math.abs(cal).toLocaleString('en-US')} cal`,
   );
+  // Protein only matters to households with a goal; `current.proteinPlanned` is set then.
+  if (current.proteinPlanned !== undefined && option.proteinPlanned !== undefined) {
+    const g = Math.round(option.proteinPlanned - current.proteinPlanned);
+    if (g !== 0) parts.push(`${g > 0 ? '+' : '−'}${Math.abs(g)} g protein`);
+  }
   return parts.join(' · ');
 }
 
@@ -113,9 +121,11 @@ export function SwapScreen() {
 
   const shown = preview ?? options?.find((o) => o.isCurrent) ?? null;
   const currentOption = options?.find((o) => o.isCurrent);
+  const hasGoals = current.plan.members.some((m) => m.targetMacros);
   const now = {
     budgetLeftCents: currentOption?.budgetLeftCents ?? current.plan.budgetLeftCents,
     caloriesPlanned: currentOption?.caloriesPlanned ?? current.plan.caloriesPlanned,
+    proteinPlanned: hasGoals ? currentOption?.proteinPlanned : undefined,
   };
   return (
     // Totals stay pinned at the top; automatic insets keep the list below the header.
