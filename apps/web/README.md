@@ -29,19 +29,14 @@ public/screens/          App screenshots (copied from docs/images)
 - **On load:** the hero's badge, headline, text, buttons and phones fade up in a stagger,
   and the two stat cards float.
 - **Scroll-linked:** a progress bar under the navbar fills as you scroll, and the hero's
-  phones fan apart while its stat cards drift (`hero-phones.tsx`).
-- **Scroll-triggered:** as you scroll down, each section below the hero glides up and
-  fades in as one piece (`<Reveal variant="section">`), then its items cascade in after
-  it. Reveals run the first time content scrolls into view (IntersectionObserver, no animation library), with `up`, `left`,
+  phones fan apart while its stat cards drift (`hero-phones.tsx`, `--scroll` in CSS).
+- **Scroll-triggered:** `<Reveal>` slides, scales and un-blurs each section the first time
+  it scrolls into view (IntersectionObserver, no animation library), with `up`, `left`,
   `right` and `scale` variants and staggered delays. The results count up from zero
   (`<CountUp>`); screen readers get the final number.
-- **Smooth scrolling:** [Lenis](https://github.com/darkroomengineering/lenis) eases
-  mouse-wheel scrolling so a notched wheel glides instead of jumping ~100px per click,
-  and in-page links glide to their section. Touch scrolling stays native. Scroll-linked
-  effects write `transform` directly, at most once a frame, with no React state.
 - **Reduce motion:** with "reduce motion" on (on Windows, Settings > Accessibility >
   Visual effects > Animation effects off), content still fades in but nothing moves,
-  floats or counts, and scrolling stays native. Content is visible until JavaScript runs, so nothing is lost with
+  floats or counts. Content is visible until JavaScript runs, so nothing is lost with
   scripts off.
 
 ## Tests

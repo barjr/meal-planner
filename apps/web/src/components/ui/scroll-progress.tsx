@@ -32,8 +32,7 @@ export function ScrollProgress() {
       ref={ref}
       data-testid="scroll-progress"
       aria-hidden="true"
-      className="absolute inset-x-0 bottom-[-1px] h-0.5 origin-left bg-primary will-change-transform"
-      style={{ transform: 'scaleX(0)' }}
+      className="absolute inset-x-0 bottom-[-1px] h-0.5 origin-left scale-x-0 bg-primary"
     />
   );
 }

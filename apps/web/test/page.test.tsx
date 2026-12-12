@@ -60,17 +60,4 @@ describe('landing page', () => {
       expect(document.getElementById(href.slice(1))).not.toBeNull();
     }
   });
-
-  it('reveals every section below the hero as a whole when scrolled to', () => {
-    const sections = [
-      screen.getByRole('region', { name: 'Measured results' }),
-      screen.getByRole('region', { name: /register/i }),
-      screen.getByRole('region', { name: /three steps/i }),
-      screen.getByRole('region', { name: /plan in seconds/i }),
-      screen.getByRole('contentinfo'),
-    ];
-    for (const section of sections) {
-      expect(section.querySelector('[data-variant="section"]')).not.toBeNull();
-    }
-  });
 });
