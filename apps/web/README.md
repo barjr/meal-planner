@@ -30,8 +30,9 @@ public/screens/          App screenshots (copied from docs/images)
   and the two stat cards float.
 - **Scroll-linked:** a progress bar under the navbar fills as you scroll, and the hero's
   phones fan apart while its stat cards drift (`hero-phones.tsx`, `--scroll` in CSS).
-- **Scroll-triggered:** `<Reveal>` slides, scales and un-blurs each section the first time
-  it scrolls into view (IntersectionObserver, no animation library), with `up`, `left`,
+- **Scroll-triggered:** as you scroll down, each section below the hero glides up and
+  fades in as one piece (`<Reveal variant="section">`), then its items cascade in after
+  it. Reveals run the first time content scrolls into view (IntersectionObserver, no animation library), with `up`, `left`,
   `right` and `scale` variants and staggered delays. The results count up from zero
   (`<CountUp>`); screen readers get the final number.
 - **Reduce motion:** with "reduce motion" on (on Windows, Settings > Accessibility >
