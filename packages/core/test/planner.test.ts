@@ -445,3 +445,38 @@ describe('createRandom', () => {
     }
   });
 });
+
+describe('planWeek: a new week leans away from the last one', () => {
+  const idsOf = (sel: Selection) =>
+    new Set(
+      Object.values(sel)
+        .flat()
+        .filter((x) => x !== null),
+    );
+  const last = plan(15000);
+  const lastIds = [...idsOf(last.selection)] as string[];
+  const next = plan(15000, couple, { avoidRecipes: lastIds });
+
+  it("reuses fewer of the last week's recipes", () => {
+    const reused = (sel: Selection) =>
+      Object.values(sel)
+        .flat()
+        .filter((id) => id !== null && lastIds.includes(id)).length;
+    expect(reused(next.selection)).toBeLessThan(reused(last.selection) / 2);
+  });
+
+  it('still keeps to the budget and near the calorie target', () => {
+    expect(next.evaluation.withinBudget).toBe(true);
+    expect(next.evaluation.calorieError).toBeLessThan(last.evaluation.calorieError + 0.02);
+  });
+
+  it('only prefers: budget still wins over avoiding the cheapest recipes', () => {
+    // At a tight budget the cheapest week is the only one that fits; avoiding its
+    // recipes must not push the plan over.
+    const tight = plan(9000);
+    expect(tight.evaluation.withinBudget).toBe(true);
+    const cheapest = [...idsOf(tight.selection)] as string[];
+    const r = plan(9000, couple, { avoidRecipes: cheapest });
+    expect(r.evaluation.withinBudget).toBe(true);
+  });
+});

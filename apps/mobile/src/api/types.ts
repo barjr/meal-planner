@@ -185,6 +185,13 @@ export interface PlanRequest {
   ownedStaples: string[];
   /** Products already at home this week; they cost nothing in the plan. */
   onHand?: string[];
+  /**
+   * Seeds the planner's search. The same request and seed give the same week; a new
+   * seed finds a different combination that still fits the budget.
+   */
+  seed?: number;
+  /** Recipes from the week being replaced; the new week leans away from them. */
+  avoidRecipeIds?: string[];
 }
 
 /** A Spoonacular search result. Only these fields may be kept on the device. */

@@ -3,7 +3,7 @@ import { formatCents, MEAL_TYPES, type MealType } from '@meal-planner/core';
 import { useRouter } from 'expo-router';
 import { useState, type ComponentProps } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import type { Meal } from '../api/types';
+import type { Meal, Selection } from '../api/types';
 import { confirmDestructive } from '../components/confirm';
 import { TotalsBar } from '../components/TotalsBar';
 import { Badge, Banner, Button, Card, EmptyState } from '../components/ui';
@@ -69,6 +69,18 @@ function snackEaters(members: ReadonlyArray<{ name: string; snacksPerDay: number
     .join(', ');
 }
 
+/** A fresh seed for the planner, so each new week is a different combination. */
+export function newSeed(): number {
+  return Math.floor(Math.random() * 2 ** 31);
+}
+
+/** Every recipe a week uses, once each. Leftover lunches (null) aren't recipes. */
+export function recipeIdsOf(selection: Selection | null | undefined): string[] {
+  if (!selection) return [];
+  const all = [...selection.breakfast, ...selection.lunch, ...selection.dinner, ...selection.snack];
+  return [...new Set(all.filter((id): id is string => id !== null))];
+}
+
 function MealRow({
   meal,
   eaters,
@@ -132,7 +144,16 @@ export function WeekScreen() {
     setBusy(true);
     setError(null);
     try {
-      setPlan(await api.createPlan(planRequest()));
+      // A fresh seed, plus the recipes of the week being replaced to lean away from,
+      // so each new week is a different set of meals that still fits the budget.
+      const previous = current?.selection ?? state.pendingSelection;
+      setPlan(
+        await api.createPlan({
+          ...planRequest(),
+          seed: newSeed(),
+          avoidRecipeIds: recipeIdsOf(previous),
+        }),
+      );
     } catch (err) {
       setError((err as Error).message);
     } finally {

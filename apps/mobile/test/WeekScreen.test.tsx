@@ -1,7 +1,14 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import { Alert } from 'react-native';
-import { servingLabel, todayIndex, weekDates, WeekScreen } from '../src/screens/WeekScreen';
+import {
+  newSeed,
+  recipeIdsOf,
+  servingLabel,
+  todayIndex,
+  weekDates,
+  WeekScreen,
+} from '../src/screens/WeekScreen';
 import { EMPTY_PROFILE } from '../src/state/AppState';
 import { fakeApi, planResponse, renderWithState, store } from './fixtures';
 import { router } from './setup';
@@ -177,8 +184,62 @@ describe('WeekScreen', () => {
     await renderWithState(<WeekScreen />, { api, state: { plan: planResponse() } });
     await fireEvent.press(screen.getByRole('button', { name: 'Plan a new week' }));
     await act(() => alert.mock.calls[0]![2]![1]!.onPress?.());
+    expect(api.createPlan).toHaveBeenCalledWith(
+      expect.objectContaining({ seed: expect.any(Number) }),
+    );
     await waitFor(() => expect(screen.getByTestId('budget-left')).toHaveTextContent('$25.00'));
     expect(router.push).not.toHaveBeenCalled();
     expect(router.navigate).not.toHaveBeenCalled();
+  });
+
+  it('asks for a new week with a fresh seed, leaning away from this week', async () => {
+    jest.spyOn(Alert, 'alert').mockImplementation((_t, _m, buttons) => buttons?.[1]?.onPress?.());
+    const current = planResponse();
+    const createPlan = jest.fn().mockResolvedValue(planResponse({ budgetLeftCents: 2500 }));
+    jest.spyOn(Math, 'random').mockReturnValueOnce(0.25).mockReturnValueOnce(0.75);
+    await renderWithState(<WeekScreen />, {
+      api: fakeApi({ createPlan }),
+      state: { plan: current },
+    });
+    await fireEvent.press(screen.getByRole('button', { name: 'Plan a new week' }));
+    await waitFor(() => expect(createPlan).toHaveBeenCalledTimes(1));
+    expect(createPlan).toHaveBeenCalledWith(
+      expect.objectContaining({
+        seed: Math.floor(0.25 * 2 ** 31),
+        avoidRecipeIds: recipeIdsOf(current.selection),
+      }),
+    );
+    await waitFor(() => expect(screen.getByTestId('budget-left')).toHaveTextContent('$25.00'));
+    await fireEvent.press(screen.getByRole('button', { name: 'Plan a new week' }));
+    await waitFor(() => expect(createPlan).toHaveBeenCalledTimes(2));
+    expect(createPlan.mock.calls[1]![0].seed).toBe(Math.floor(0.75 * 2 ** 31));
+  });
+
+  it('has nothing to lean away from for a first week', async () => {
+    const createPlan = jest.fn().mockResolvedValue(planResponse());
+    await renderWithState(<WeekScreen />, { api: fakeApi({ createPlan }), state: { plan: null } });
+    await fireEvent.press(screen.getByRole('button', { name: 'Plan my week' }));
+    await waitFor(() => expect(createPlan).toHaveBeenCalledTimes(1));
+    expect(createPlan.mock.calls[0]![0].avoidRecipeIds).toEqual([]);
+  });
+});
+
+describe('newSeed and recipeIdsOf', () => {
+  it('makes whole, non-negative seeds the API accepts', () => {
+    for (let i = 0; i < 50; i++) {
+      const seed = newSeed();
+      expect(Number.isInteger(seed)).toBe(true);
+      expect(seed).toBeGreaterThanOrEqual(0);
+      expect(seed).toBeLessThan(2 ** 31);
+    }
+  });
+
+  it('lists each recipe of a week once, without leftover lunches', () => {
+    const sel = planResponse().selection;
+    const ids = recipeIdsOf(sel);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids).not.toContain(null);
+    for (const id of [...sel.breakfast, ...sel.dinner, ...sel.snack]) expect(ids).toContain(id);
+    expect(recipeIdsOf(null)).toEqual([]);
   });
 });
