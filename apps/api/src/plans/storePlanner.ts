@@ -43,6 +43,8 @@ export interface WeekRequest {
   /** Products the household already has this week; they cost nothing. */
   onHand?: string[];
   seed?: number;
+  /** Recipes from the week being replaced, which a new week leans away from. */
+  avoidRecipeIds?: string[];
 }
 
 export interface SlotRef {
@@ -227,6 +229,7 @@ function plannerInput(req: WeekRequest, catalog: StoreCatalog): PlannerInput {
     prices: catalog.prices,
     ownedStaples: req.ownedStaples ?? [],
     onHand: req.onHand ?? [],
+    avoidRecipes: req.avoidRecipeIds ?? [],
     options: req.seed === undefined ? {} : { seed: req.seed },
   };
 }

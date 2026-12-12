@@ -116,15 +116,24 @@ describe('StorePlanner', () => {
       expect(new Set(selection.dinner).size).toBe(7);
     });
 
-    it('finds different weeks for different seeds, all within budget', async () => {
-      // "Plan a new week" in the app sends a fresh seed and relies on this.
+    it('plans a mostly new week that avoids the last one, still within budget', async () => {
+      // "Plan a new week" in the app sends a fresh seed and last week's recipes.
       const { planner } = setup();
-      const weeks = await Promise.all(
-        [1, 2, 3, 4, 5].map((seed) => planner.plan({ ...household, seed })),
+      const last = await planner.plan({ ...household, seed: 1 });
+      const lastIds = new Set(Object.values(last.selection).flat());
+      const next = await planner.plan({
+        ...household,
+        seed: 2,
+        avoidRecipeIds: [...lastIds] as string[],
+      });
+      expect(next.plan.withinBudget).toBe(true);
+      const sharedDinners = next.selection.dinner.filter((d) => lastIds.has(d)).length;
+      expect(sharedDinners).toBeLessThanOrEqual(3);
+      // Without the hint, a new seed alone keeps most of the same dinners.
+      const seedOnly = await planner.plan({ ...household, seed: 2 });
+      expect(seedOnly.selection.dinner.filter((d) => lastIds.has(d)).length).toBeGreaterThan(
+        sharedDinners,
       );
-      for (const { plan } of weeks) expect(plan.withinBudget).toBe(true);
-      const distinct = new Set(weeks.map((w) => JSON.stringify(w.selection)));
-      expect(distinct.size).toBeGreaterThan(1);
     });
 
     it('names each meal and says what a serving is', async () => {

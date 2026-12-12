@@ -190,6 +190,8 @@ export interface PlanRequest {
    * seed finds a different combination that still fits the budget.
    */
   seed?: number;
+  /** Recipes from the week being replaced; the new week leans away from them. */
+  avoidRecipeIds?: string[];
 }
 
 /** A Spoonacular search result. Only these fields may be kept on the device. */

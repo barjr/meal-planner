@@ -74,9 +74,11 @@ export function newSeed(): number {
   return Math.floor(Math.random() * 2 ** 31);
 }
 
-/** True when two weeks have exactly the same meals in every slot. */
-export function sameMeals(a: Selection, b: Selection): boolean {
-  return JSON.stringify(a) === JSON.stringify(b);
+/** Every recipe a week uses, once each. Leftover lunches (null) aren't recipes. */
+export function recipeIdsOf(selection: Selection | null | undefined): string[] {
+  if (!selection) return [];
+  const all = [...selection.breakfast, ...selection.lunch, ...selection.dinner, ...selection.snack];
+  return [...new Set(all.filter((id): id is string => id !== null))];
 }
 
 function MealRow({
@@ -142,14 +144,16 @@ export function WeekScreen() {
     setBusy(true);
     setError(null);
     try {
-      // The planner is repeatable for a given seed, so each new week gets a fresh one.
-      // A seed can still land on the same meals as the current week; one more try
-      // almost always finds a different combination.
-      let next = await api.createPlan({ ...planRequest(), seed: newSeed() });
-      if (current && sameMeals(next.selection, current.selection)) {
-        next = await api.createPlan({ ...planRequest(), seed: newSeed() });
-      }
-      setPlan(next);
+      // A fresh seed, plus the recipes of the week being replaced to lean away from,
+      // so each new week is a different set of meals that still fits the budget.
+      const previous = current?.selection ?? state.pendingSelection;
+      setPlan(
+        await api.createPlan({
+          ...planRequest(),
+          seed: newSeed(),
+          avoidRecipeIds: recipeIdsOf(previous),
+        }),
+      );
     } catch (err) {
       setError((err as Error).message);
     } finally {

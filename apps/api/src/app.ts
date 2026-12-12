@@ -91,6 +91,8 @@ const planBody = z.object({
   /** Products the household already has this week; they cost nothing. */
   onHand: z.array(z.string().min(1)).max(200).default([]),
   seed: z.number().int().nonnegative().optional(),
+  /** Recipes from the week being replaced; "Plan a new week" leans away from them. */
+  avoidRecipeIds: z.array(z.string().min(1)).max(100).default([]),
 });
 
 const selection = z.object({

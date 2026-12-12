@@ -34,6 +34,7 @@ export const DEFAULT_OPTIONS: PlannerOptions = {
     dinnerRepeat: 25,
     leftoverLunch: 0.5,
     snackRepeat: 0.5,
+    previousWeek: 4,
   },
 };
 
@@ -101,6 +102,7 @@ function prepare(input: PlannerInput): Prepared {
       targets: input.members.map((m) => m.dailyCalories * DAYS * options.calorieCoverage),
       budgetCents: input.budgetCents,
       options,
+      avoid: new Set(input.avoidRecipes ?? []),
     },
     byMeal,
     excluded,
@@ -224,7 +226,9 @@ function greedy(p: Prepared): Selection {
             snack: w.snackRepeat,
           }[meal];
           score =
-            marginal(recipe, 1) / 100 / (recipe.nutrition.calories / 500) + repeats * repeatWeight;
+            marginal(recipe, 1) / 100 / (recipe.nutrition.calories / 500) +
+            repeats * repeatWeight +
+            (ctx.avoid.has(id) ? w.previousWeek : 0);
         }
         if (score < bestScore) {
           bestScore = score;

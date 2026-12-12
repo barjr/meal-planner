@@ -3,7 +3,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-
 import { Alert } from 'react-native';
 import {
   newSeed,
-  sameMeals,
+  recipeIdsOf,
   servingLabel,
   todayIndex,
   weekDates,
@@ -192,38 +192,39 @@ describe('WeekScreen', () => {
     expect(router.navigate).not.toHaveBeenCalled();
   });
 
-  it('asks for a different combination each time, with a new seed', async () => {
+  it('asks for a new week with a fresh seed, leaning away from this week', async () => {
     jest.spyOn(Alert, 'alert').mockImplementation((_t, _m, buttons) => buttons?.[1]?.onPress?.());
+    const current = planResponse();
     const createPlan = jest.fn().mockResolvedValue(planResponse({ budgetLeftCents: 2500 }));
-    const random = jest.spyOn(Math, 'random').mockReturnValueOnce(0.25).mockReturnValueOnce(0.75);
+    jest.spyOn(Math, 'random').mockReturnValueOnce(0.25).mockReturnValueOnce(0.75);
+    await renderWithState(<WeekScreen />, {
+      api: fakeApi({ createPlan }),
+      state: { plan: current },
+    });
+    await fireEvent.press(screen.getByRole('button', { name: 'Plan a new week' }));
+    await waitFor(() => expect(createPlan).toHaveBeenCalledTimes(1));
+    expect(createPlan).toHaveBeenCalledWith(
+      expect.objectContaining({
+        seed: Math.floor(0.25 * 2 ** 31),
+        avoidRecipeIds: recipeIdsOf(current.selection),
+      }),
+    );
+    await waitFor(() => expect(screen.getByTestId('budget-left')).toHaveTextContent('$25.00'));
+    await fireEvent.press(screen.getByRole('button', { name: 'Plan a new week' }));
+    await waitFor(() => expect(createPlan).toHaveBeenCalledTimes(2));
+    expect(createPlan.mock.calls[1]![0].seed).toBe(Math.floor(0.75 * 2 ** 31));
+  });
+
+  it('has nothing to lean away from for a first week', async () => {
+    const createPlan = jest.fn().mockResolvedValue(planResponse());
     await renderWithState(<WeekScreen />, { api: fakeApi({ createPlan }), state: { plan: null } });
     await fireEvent.press(screen.getByRole('button', { name: 'Plan my week' }));
     await waitFor(() => expect(createPlan).toHaveBeenCalledTimes(1));
-    await fireEvent.press(await screen.findByRole('button', { name: 'Plan a new week' }));
-    await waitFor(() => expect(createPlan).toHaveBeenCalledTimes(3));
-    const seeds = createPlan.mock.calls.map(([req]) => req.seed);
-    expect(new Set(seeds).size).toBe(seeds.length);
-    random.mockRestore();
-  });
-
-  it('tries once more when the new seed lands on the same meals', async () => {
-    jest.spyOn(Alert, 'alert').mockImplementation((_t, _m, buttons) => buttons?.[1]?.onPress?.());
-    const same = planResponse();
-    const different = planResponse({ budgetLeftCents: 2500 });
-    different.selection = { ...different.selection, dinner: [...different.selection.dinner] };
-    different.selection.dinner[0] = 'something-else';
-    const createPlan = jest.fn().mockResolvedValueOnce(same).mockResolvedValueOnce(different);
-    await renderWithState(<WeekScreen />, {
-      api: fakeApi({ createPlan }),
-      state: { plan: planResponse() },
-    });
-    await fireEvent.press(screen.getByRole('button', { name: 'Plan a new week' }));
-    await waitFor(() => expect(screen.getByTestId('budget-left')).toHaveTextContent('$25.00'));
-    expect(createPlan).toHaveBeenCalledTimes(2);
+    expect(createPlan.mock.calls[0]![0].avoidRecipeIds).toEqual([]);
   });
 });
 
-describe('newSeed and sameMeals', () => {
+describe('newSeed and recipeIdsOf', () => {
   it('makes whole, non-negative seeds the API accepts', () => {
     for (let i = 0; i < 50; i++) {
       const seed = newSeed();
@@ -233,11 +234,12 @@ describe('newSeed and sameMeals', () => {
     }
   });
 
-  it('compares every slot of two weeks', () => {
-    const a = planResponse().selection;
-    expect(sameMeals(a, structuredClone(a))).toBe(true);
-    const b = structuredClone(a);
-    b.snack[6] = 'other';
-    expect(sameMeals(a, b)).toBe(false);
+  it('lists each recipe of a week once, without leftover lunches', () => {
+    const sel = planResponse().selection;
+    const ids = recipeIdsOf(sel);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids).not.toContain(null);
+    for (const id of [...sel.breakfast, ...sel.dinner, ...sel.snack]) expect(ids).toContain(id);
+    expect(recipeIdsOf(null)).toEqual([]);
   });
 });

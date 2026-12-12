@@ -47,6 +47,11 @@ export interface ScoreWeights {
   leftoverLunch: number;
   /** Points each time a snack recipe repeats within the week. */
   snackRepeat: number;
+  /**
+   * Points per meal that reuses a recipe from `avoidRecipes` (the week being replaced),
+   * so "Plan a new week" leans toward other meals without giving up budget or calories.
+   */
+  previousWeek: number;
 }
 
 export interface PlannerOptions {
@@ -84,6 +89,11 @@ export interface PlannerInput {
    * product, and they cost nothing for this plan.
    */
   onHand?: readonly string[];
+  /**
+   * Recipes to steer away from, usually last plan's: each meal that uses one costs
+   * `weights.previousWeek`. A preference, never a rule, so a small catalog still plans.
+   */
+  avoidRecipes?: readonly string[];
   options?: Partial<Omit<PlannerOptions, 'weights'>> & { weights?: Partial<ScoreWeights> };
 }
 

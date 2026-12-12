@@ -19,6 +19,8 @@ export interface PlanContext {
   targets: number[];
   budgetCents: Cents;
   options: PlannerOptions;
+  /** Recipes to steer away from (see PlannerInput.avoidRecipes). */
+  avoid: ReadonlySet<string>;
 }
 
 interface Cooked {
@@ -162,6 +164,11 @@ export function evaluate(ctx: PlanContext, sel: Selection, full = false): PlanEv
     snack: countRepeats(sel.snack),
   };
   const leftoverLunches = sel.lunch.filter((x) => x === null).length;
+  const reused = ctx.avoid.size
+    ? [...sel.breakfast, ...sel.lunch, ...sel.dinner, ...sel.snack].filter(
+        (id) => id !== null && ctx.avoid.has(id),
+      ).length
+    : 0;
 
   const score =
     (overBudget / 100) * w.overBudgetPerDollar +
@@ -172,7 +179,8 @@ export function evaluate(ctx: PlanContext, sel: Selection, full = false): PlanEv
     repeats.lunch * w.lunchRepeat +
     repeats.dinner * w.dinnerRepeat +
     leftoverLunches * w.leftoverLunch +
-    repeats.snack * w.snackRepeat;
+    repeats.snack * w.snackRepeat +
+    reused * w.previousWeek;
 
   return {
     costCents: cost,
