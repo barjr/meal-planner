@@ -17,6 +17,8 @@ export const OWNED_STAPLES = ['salt', 'black-pepper', 'olive-oil'];
 
 export interface Scenario {
   members: HouseholdMember[];
+  /** Which members are children, by position in `members`. */
+  children: boolean[];
   budgetCents: number;
   /** Budget per 2,000-calorie person, in dollars, before rounding. */
   perPerson: number;
@@ -44,8 +46,10 @@ export function createScenarioGenerator(seed = SCENARIO_SEED): () => Scenario {
       [4, 17],
       [5, 8],
     ]);
+    const children: boolean[] = [];
     const members: HouseholdMember[] = Array.from({ length: size }, (_, i) => {
       const child = i >= 2 && random() < 0.6;
+      children.push(child);
       const restriction = pick<DietTag | null>([
         [null, 70],
         ['vegetarian', 10],
@@ -63,7 +67,7 @@ export function createScenarioGenerator(seed = SCENARIO_SEED): () => Scenario {
     });
     const equivalents = members.reduce((s, m) => s + m.dailyCalories, 0) / 2000;
     const perPerson = between(35, 85, 1);
-    return { members, perPerson, budgetCents: Math.round(perPerson * equivalents * 100) };
+    return { members, children, perPerson, budgetCents: Math.round(perPerson * equivalents * 100) };
   };
 }
 
@@ -87,8 +91,8 @@ export function createGoalAssigner(seed = GOAL_SEED): (s: Scenario) => Scenario 
   const random = createRandom(seed);
   return (s) => ({
     ...s,
-    members: s.members.map((m) => {
-      const child = m.dailyCalories < 1800;
+    members: s.members.map((m, i) => {
+      const child = s.children[i]!;
       const goal: Goal = child ? 'maintenance' : GOALS[Math.floor(random() * GOALS.length)]!;
       const withWeight = !child && random() < 0.5;
       return {

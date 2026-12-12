@@ -32,7 +32,7 @@ export const stats: Stat[] = [
     source: 'savings: Average saving',
   },
   {
-    value: '191 ms',
+    value: '193 ms',
     label: 'median time to plan a full week',
     source: 'planner-results: Planning time, median',
   },

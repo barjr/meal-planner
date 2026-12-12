@@ -121,7 +121,8 @@ function goalSection(scenarios: Scenario[], off: PlanResult[], on: PlanResult[])
   );
   const within = (rs: PlanResult[]) => mean(rs.map((r) => (r.evaluation.withinBudget ? 1 : 0)));
   const cal = (rs: PlanResult[]) => mean(rs.map((r) => 1 - r.evaluation.calorieError));
-  const macro = (rs: PlanResult[]) => mean(rs.map((r) => 1 - (r.evaluation.macroError ?? 0)));
+  // Per person, like the per-macro rows: 1 − the mean miss of protein, carbs and fat.
+  const macro = (rs: PlanResult[]) => mean(MACROS.map(([key]) => macroAccuracy(rs, key)));
   const proteinWithin15 = (rs: PlanResult[]) =>
     mean(
       goalMembers(rs).map((m) =>
@@ -278,6 +279,8 @@ async function main() {
     '- **Macro accuracy** is 1 − |planned − target| / target for protein, carbs and fat, averaged',
     '  over the three and over people with a goal. Meals are shared, so the household gets the same',
     '  breakfast, lunch and dinner; only snack servings differ per person.',
+    '- **Planning times** depend on the machine running the benchmark; compare them within one',
+    '  run, not across runs.',
     '- **Waste** counts only perishable food left in opened packages; leftover rice or canned goods',
     '  carry over to next week.',
     '',
