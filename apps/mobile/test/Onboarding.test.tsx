@@ -93,6 +93,7 @@ describe('OnboardingScreen', () => {
         { name: 'Sam', dailyCalories: 1900, restrictions: ['vegetarian'] },
       ],
       ownedStaples: [...EMPTY_PROFILE.ownedStaples, 'cumin'],
+      onHand: [],
     });
     expect(latest.state).toMatchObject({ onboarded: true, onboarding: null });
     expect(latest.state?.profile.budgetCents).toBe(10000);

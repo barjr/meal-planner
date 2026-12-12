@@ -44,6 +44,12 @@ export interface State {
   pendingSelection?: Selection | null;
   /** Why re-pricing that week failed, so the week screen can offer to try again. */
   restoreError?: string | null;
+  /**
+   * Products on the shopping list the household already has this week (a bag of rice,
+   * onions). They cost nothing, so their price goes back into the budget and they are
+   * left out of the Kroger cart. Cleared when the household or store changes.
+   */
+  onHand?: string[];
 }
 
 export const EMPTY_PROFILE: Profile = {
@@ -62,8 +68,10 @@ type Action =
       onboarded: boolean;
       onboarding: Onboarding | null;
       pendingSelection?: Selection | null;
+      onHand?: string[];
     }
   | { type: 'saveProfile'; profile: Profile }
+  | { type: 'setOnHand'; onHand: string[] }
   | { type: 'setPlan'; plan: PlanResponse | null }
   | { type: 'startOnboarding'; step: number }
   | { type: 'updateOnboarding'; patch: Partial<Onboarding> }
@@ -82,7 +90,10 @@ export function reducer(state: State, action: Action): State {
         onboarding: action.onboarding,
         pendingSelection: action.pendingSelection ?? null,
         restoreError: null,
+        onHand: action.onHand ?? [],
       };
+    case 'setOnHand':
+      return { ...state, onHand: action.onHand };
     case 'saveProfile':
       // A changed household or store makes the old plan meaningless.
       return {
@@ -91,6 +102,7 @@ export function reducer(state: State, action: Action): State {
         plan: null,
         pendingSelection: null,
         restoreError: null,
+        onHand: [],
       };
     case 'setPlan':
       return { ...state, plan: action.plan, pendingSelection: null, restoreError: null };
@@ -110,6 +122,7 @@ export function reducer(state: State, action: Action): State {
         plan: null,
         pendingSelection: null,
         restoreError: null,
+        onHand: [],
         onboarded: true,
         onboarding: null,
       };
@@ -128,9 +141,10 @@ export function toSaved(state: State): {
   selection?: Selection;
   onboarded: boolean;
   onboarding: Onboarding | null;
+  onHand: string[];
 } {
   const { profile, plan, onboarded, onboarding } = state;
-  const setup = { onboarded, onboarding };
+  const setup = { onboarded, onboarding, onHand: state.onHand ?? [] };
   if (plan && hasDiscoverRecipes(plan.selection)) {
     return { profile, plan: null, selection: plan.selection, ...setup };
   }
@@ -171,6 +185,11 @@ interface AppContextValue {
   skipOnboarding(): void;
   /** Price a saved week with Discover recipes again. */
   restorePlan(): Promise<void>;
+  /**
+   * Mark a shopping-list product as already at home, or not, and price the week again
+   * so the budget gets that money back. Rejects (and undoes the mark) if pricing fails.
+   */
+  toggleOnHand(productId: string): Promise<void>;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -180,14 +199,20 @@ export function isProfileComplete(p: Profile): boolean {
 }
 
 /** The plan request for a profile; it must have a store. */
-export function requestFor(profile: Profile): PlanRequest {
+export function requestFor(profile: Profile, onHand: readonly string[] = []): PlanRequest {
   if (!profile.store) throw new Error('Choose a store first');
   return {
     locationId: profile.store.locationId,
     budgetCents: profile.budgetCents,
     members: profile.members,
     ownedStaples: profile.ownedStaples,
+    onHand: [...onHand],
   };
+}
+
+/** `list` with `id` added, or removed if it was already there. */
+export function toggled(list: readonly string[], id: string): string[] {
+  return list.includes(id) ? list.filter((x) => x !== id) : [...list, id];
 }
 
 /**
@@ -217,6 +242,7 @@ export function AppStateProvider({
     onboarding: initialState?.onboarding ?? null,
     pendingSelection: initialState?.pendingSelection ?? null,
     restoreError: initialState?.restoreError ?? null,
+    onHand: initialState?.onHand ?? [],
   });
 
   useEffect(() => {
@@ -224,6 +250,9 @@ export function AppStateProvider({
     AsyncStorage.getItem(STORAGE_KEY)
       .then((raw) => {
         const saved = raw ? (JSON.parse(raw) as Partial<State> & { selection?: Selection }) : {};
+        const onHand = Array.isArray(saved.onHand)
+          ? saved.onHand.filter((id): id is string => typeof id === 'string')
+          : [];
         dispatch({
           type: 'loaded',
           profile: saved.profile ?? null,
@@ -231,6 +260,7 @@ export function AppStateProvider({
           onboarded: savedOnboarded(saved),
           onboarding: saved.onboarding ?? null,
           pendingSelection: Array.isArray(saved.selection?.snack) ? saved.selection : null,
+          onHand,
         });
       })
       .catch(() =>
@@ -243,7 +273,38 @@ export function AppStateProvider({
     AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(toSaved(state))).catch(() => {});
   }, [state]);
 
-  const planRequest = useCallback((): PlanRequest => requestFor(state.profile), [state]);
+  const planRequest = useCallback(
+    (): PlanRequest => requestFor(state.profile, state.onHand),
+    [state],
+  );
+
+  // Taps can come faster than the server answers: track the latest marks, and only
+  // apply the answer to the most recent request.
+  const onHandRef = useRef(state.onHand ?? []);
+  onHandRef.current = state.onHand ?? [];
+  const onHandRequest = useRef(0);
+  const toggleOnHand = useCallback(
+    async (productId: string) => {
+      const previous = onHandRef.current;
+      const next = toggled(previous, productId);
+      onHandRef.current = next;
+      dispatch({ type: 'setOnHand', onHand: next });
+      const plan = state.plan;
+      if (!plan) return;
+      const requestId = ++onHandRequest.current;
+      try {
+        const res = await api.evaluatePlan(requestFor(state.profile, next), plan.selection);
+        if (requestId === onHandRequest.current) dispatch({ type: 'setPlan', plan: res });
+      } catch (err) {
+        if (requestId === onHandRequest.current) {
+          onHandRef.current = previous;
+          dispatch({ type: 'setOnHand', onHand: previous });
+        }
+        throw err;
+      }
+    },
+    [api, state.plan, state.profile],
+  );
 
   const restorePlan = useCallback(async () => {
     const selection = state.pendingSelection;
@@ -276,8 +337,9 @@ export function AppStateProvider({
       finishOnboarding: (profile) => dispatch({ type: 'finishOnboarding', profile }),
       skipOnboarding: () => dispatch({ type: 'skipOnboarding' }),
       restorePlan,
+      toggleOnHand,
     }),
-    [state, api, planRequest, restorePlan],
+    [state, api, planRequest, restorePlan, toggleOnHand],
   );
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }
