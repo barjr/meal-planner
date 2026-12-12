@@ -65,6 +65,7 @@ flowchart LR
     SP --> RS[RecipeSource]
     SP --> PS[PriceService]
     SP --> D[Discover: Spoonacular, 1 h cache]
+    A -->|recipes, prices, search| RS & PS & D
     A --> C[Kroger cart: OAuth + PKCE]
     PS --> KC[KrogerClient]
   end
@@ -87,8 +88,8 @@ flowchart LR
 - **`packages/core`** is pure TypeScript with no I/O: diet rules, the package-aware
   cost model and the planner. The API and the app share it, and it is the most heavily
   tested code (100% line coverage).
-- **The store planner** (`apps/api/src/plans/storePlanner.ts`) is the one place that
-  plans, re-prices and costs meals at a store. It binds the store-agnostic planner in
+- **The store planner** (`apps/api/src/plans/storePlanner.ts`) plans, re-prices and
+  costs meals at a store. It binds the store-agnostic planner in
   `core` to that store's recipes, prices and substitutes, adds any Discover recipes in
   the week, names recipes in planner errors and shapes results for the app. The
   `/plans`, `/plans/evaluate`, `/plans/swap-options` and `/recipes/:id/cost` routes
@@ -189,7 +190,7 @@ households. Measured on commit `0175ee9` (snacks sized to each person's target).
 | Error avoided by whole-package pricing   | Per-serving costing would understate the bill by **30.2%** ($32 a week)    | `pnpm measure:savings`                    |
 | Kroger requests saved by the price cache | **97.4%** fewer (1,446 to 38 over a simulated month of daily use)          | `BENCH_DATABASE_URL=… pnpm measure:api`   |
 | API latency, warm cache                  | Plan a week p50 149 ms / p95 498 ms; swap or re-price p50 8 ms / p95 10 ms | `BENCH_DATABASE_URL=… pnpm measure:api`   |
-| Tests and coverage                       | **620 tests**, 96.0% line coverage (planner and cost model 100%)           | `TEST_DATABASE_URL=… pnpm measure:tests`  |
+| Tests and coverage                       | **633 tests**, 96.1% line coverage (planner and cost model 100%)           | `TEST_DATABASE_URL=… pnpm measure:tests`  |
 
 Full tables and method: [planner](docs/planner-results.md),
 [savings and price accuracy](docs/measurements/savings.md),
@@ -383,14 +384,14 @@ pnpm typecheck   # strict TypeScript across the workspace
 TEST_DATABASE_URL=postgres://planner:planner@localhost:5432/meal_planner_test pnpm test
 ```
 
-620 tests today: the planner, cost model and diet rules in `core`, the store planner
+633 tests today: the planner, cost model and diet rules in `core`, the store planner
 (planning, re-pricing, swaps, Discover recipes and recipe costs, on in-memory adapters
-with no database), the price cache and substitution logic, the live Kroger client against a scripted fake (auth, token refresh, batching,
-response parsing), seed data validation (every ingredient mapped, calories consistent
-with macros, diet coverage), HTTP integration tests against real Postgres, and mobile
-screen tests with React Native Testing Library. Without
-`TEST_DATABASE_URL` the integration suite is skipped. GitHub Actions runs everything on
-every push.
+with no database), the price cache and substitution logic, the live Kroger client
+against a scripted fake (auth, token refresh, batching, response parsing), seed data
+validation (every ingredient mapped, calories consistent with macros, diet coverage),
+HTTP integration tests against real Postgres, and mobile screen tests with React Native
+Testing Library. Without `TEST_DATABASE_URL` the integration suite is skipped. GitHub
+Actions runs everything on every push.
 
 Recipe coverage per diet (`pnpm --filter @meal-planner/api recipes:coverage`):
 
