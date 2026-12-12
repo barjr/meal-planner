@@ -72,7 +72,7 @@ describe('OnboardingScreen', () => {
     await press('Continue');
 
     // Pantry
-    expect(screen.getByText('What do you already have?')).toBeTruthy();
+    expect(screen.getByText("Skip what's in your pantry")).toBeTruthy();
     await fireEvent.press(screen.getByRole('checkbox', { name: 'Cumin' }));
     expect(screen.getByText('Connect your Kroger account')).toBeTruthy();
     await press('Continue');
