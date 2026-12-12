@@ -1,18 +1,4 @@
-import {
-  buildShoppingList,
-  DIET_TAGS,
-  evaluatePlan,
-  groupBySection,
-  MEAL_TYPES,
-  planWeek,
-  PlannerError,
-  swapOptions,
-  type DietTag,
-  type PlanEvaluation,
-  type PlannerInput,
-  type Product,
-  type ProductPrice,
-} from '@meal-planner/core';
+import { DIET_TAGS, MEAL_TYPES, PlannerError, type DietTag } from '@meal-planner/core';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { z, ZodError } from 'zod';
 import {
@@ -20,10 +6,9 @@ import {
   SpoonacularError,
   type DiscoverSource,
 } from './discover/spoonacular';
-import { addDiscoverRecipes, KrogerProductFinder } from './discover/plannerRecipes';
 import { cartRouter, type CartDeps } from './cart/routes';
 import { KrogerApiError, type KrogerClient } from './kroger';
-import { loadStoreCatalog, type StoreCatalog } from './plans/plannerInput';
+import { StorePlanner, type ProductsById } from './plans/storePlanner';
 import type { PriceService } from './prices/priceService';
 import { RECIPE_ORIGINS, type RecipeSource } from './recipes/recipeSource';
 import {
@@ -36,7 +21,7 @@ export interface AppDeps {
   kroger: KrogerClient;
   recipes: RecipeSource;
   prices: PriceService;
-  products: { byIds(ids: readonly string[]): Promise<Product[]> };
+  products: ProductsById;
   krogerMode: 'mock' | 'live';
   /** Spoonacular recipe search for the Discover tab; optional. */
   discover?: DiscoverSource;
@@ -201,157 +186,29 @@ export function createApp(deps: AppDeps): express.Express {
     }),
   );
 
-  /**
-   * What it costs to cook one recipe at a store, in whole packages. A preview of the
-   * planner's cost model for a single recipe.
-   */
+  const planner = new StorePlanner({
+    recipes: deps.recipes,
+    prices: deps.prices,
+    products: deps.products,
+    kroger: deps.kroger,
+    discover: deps.discover,
+  });
+
+  /** What it costs to cook one recipe at a store, in whole packages. */
   app.get(
     '/recipes/:id/cost',
     route(async (req, res) => {
       const q = costQuery.parse(req.query);
-      const recipe = await deps.recipes.get(String(req.params.id));
-      if (!recipe) return res.status(404).json({ error: 'Recipe not found' });
-
-      const productIds = recipe.ingredients.map((i) => i.productId);
-      const priceResults = await deps.prices.getPrices(q.locationId, productIds);
-      const resultFor = new Map(priceResults.map((r) => [r.productId, r]));
-
-      // Cook with the substitute when the original is unavailable, so package sizes
-      // and prices both come from the product actually being bought.
-      const swapped = {
-        ...recipe,
-        ingredients: recipe.ingredients.map((i) => {
-          const sub = resultFor.get(i.productId)?.substituteProductId;
-          return sub ? { ...i, productId: sub } : i;
-        }),
-      };
-      const products = await deps.products.byIds(swapped.ingredients.map((i) => i.productId));
-      const priceMap = new Map<string, ProductPrice>();
-      for (const r of priceResults)
-        if (r.price) priceMap.set(r.substituteProductId ?? r.productId, r.price);
-
-      const list = buildShoppingList(
-        [{ recipe: swapped, servings: q.servings ?? recipe.servings }],
-        new Map(products.map((p) => [p.id, p])),
-        priceMap,
-      );
-      const originalOf = new Map(
-        priceResults
-          .filter((r) => r.substituteProductId)
-          .map((r) => [r.substituteProductId!, r.productId]),
-      );
-      const fetchedTimes = priceResults.flatMap((r) => (r.price ? [r.price.fetchedAt] : []));
-      res.json({
-        recipeId: recipe.id,
-        locationId: q.locationId,
-        servings: q.servings ?? recipe.servings,
-        totalCents: list.totalCents,
-        lines: list.lines.map((line) => {
-          const originalId = originalOf.get(line.productId) ?? line.productId;
-          const pr = resultFor.get(originalId)!;
-          return {
-            ...line,
-            status: pr.status,
-            substitutesFor: pr.substituteProductId ? originalId : null,
-            stale: pr.stale,
-          };
-        }),
-        /** Ingredients with no price and no working substitute: the recipe should be flagged. */
-        unavailableProductIds: priceResults
-          .filter((r) => r.status === 'unavailable' || r.status === 'unmapped')
-          .map((r) => r.productId),
-        /** Oldest price used, so the app can say "prices as of ...". */
-        pricesAsOf: fetchedTimes.sort()[0] ?? null,
-      });
+      const cost = await planner.recipeCost(q.locationId, String(req.params.id), q.servings);
+      if (!cost) return res.status(404).json({ error: 'Recipe not found' });
+      res.json(cost);
     }),
   );
-
-  // Discover recipes added to a week: looked up again each time the week is priced.
-  const finder = new KrogerProductFinder(deps.kroger);
-  const withDiscover = (
-    catalog: StoreCatalog,
-    sel: z.infer<typeof selection>,
-    locationId: string,
-  ) =>
-    addDiscoverRecipes(catalog, [...sel.breakfast, ...sel.lunch, ...sel.dinner, ...sel.snack], {
-      discover: deps.discover,
-      finder,
-      locationId,
-    });
-
-  /** Planner errors name recipes by id; say a Discover recipe's title instead. */
-  const namingDiscover = <T>(catalog: StoreCatalog, fn: () => T): T => {
-    try {
-      return fn();
-    } catch (err) {
-      if (!(err instanceof PlannerError)) throw err;
-      const message = err.message.replace(/"(spoonacular:[a-z]+:\d+)"/g, (whole, id: string) => {
-        const name = catalog.recipes.find((r) => r.id === id)?.name;
-        return name ? `"${name}"` : whole;
-      });
-      throw new PlannerError(message);
-    }
-  };
-
-  const plannerInput = (body: z.infer<typeof planBody>, catalog: StoreCatalog): PlannerInput => ({
-    budgetCents: body.budgetCents,
-    members: body.members,
-    recipes: catalog.recipes,
-    products: catalog.products,
-    prices: catalog.prices,
-    ownedStaples: body.ownedStaples,
-    onHand: body.onHand,
-    options: body.seed === undefined ? {} : { seed: body.seed },
-  });
-
-  /** Shape a plan evaluation for the app: names on meals, list grouped by section. */
-  const present = (ev: PlanEvaluation, catalog: StoreCatalog) => {
-    const recipes = new Map(catalog.recipes.map((r) => [r.id, r]));
-    return {
-      costCents: ev.costCents,
-      budgetCents: ev.budgetCents,
-      budgetLeftCents: ev.budgetLeftCents,
-      withinBudget: ev.withinBudget,
-      caloriesPlanned: Math.round(ev.caloriesPlanned),
-      calorieTarget: Math.round(ev.calorieTarget),
-      members: ev.members.map((m) => ({
-        ...m,
-        plannedCalories: Math.round(m.plannedCalories),
-        targetCalories: Math.round(m.targetCalories),
-      })),
-      wasteCents: ev.wasteCents,
-      meals: ev.meals.map((m) => ({
-        ...m,
-        name: recipes.get(m.recipeId)!.name,
-        calories: Math.round(m.calories),
-        caloriesPerServing: recipes.get(m.recipeId)!.nutrition.calories,
-        servingSize: recipes.get(m.recipeId)!.servingSize ?? null,
-      })),
-      shoppingList: {
-        totalCents: ev.shoppingList.totalCents,
-        sections: [...groupBySection(ev.shoppingList.lines)].map(([section, lines]) => ({
-          section,
-          lines: lines.map((l) => ({ ...l, quantityUsed: Math.round(l.quantityUsed * 10) / 10 })),
-        })),
-      },
-      pricesAsOf: catalog.pricesAsOf,
-      pricesStale: catalog.stale,
-    };
-  };
 
   app.post(
     '/plans',
     route(async (req, res) => {
-      const body = planBody.parse(req.body);
-      const catalog = await loadStoreCatalog(deps, body.locationId);
-      const result = planWeek(plannerInput(body, catalog));
-      res.json({
-        selection: result.selection,
-        plan: present(result.evaluation, catalog),
-        warnings: result.warnings,
-        excluded: result.excluded,
-        stats: result.stats,
-      });
+      res.json(await planner.plan(planBody.parse(req.body)));
     }),
   );
 
@@ -359,15 +216,7 @@ export function createApp(deps: AppDeps): express.Express {
     '/plans/evaluate',
     route(async (req, res) => {
       const body = evaluateBody.parse(req.body);
-      const { catalog, notPriced } = await withDiscover(
-        await loadStoreCatalog(deps, body.locationId),
-        body.selection,
-        body.locationId,
-      );
-      const ev = namingDiscover(catalog, () =>
-        evaluatePlan(plannerInput(body, catalog), body.selection),
-      );
-      res.json({ selection: body.selection, plan: present(ev, catalog), notPriced });
+      res.json(await planner.evaluate(body, body.selection));
     }),
   );
 
@@ -375,17 +224,7 @@ export function createApp(deps: AppDeps): express.Express {
     '/plans/swap-options',
     route(async (req, res) => {
       const body = swapBody.parse(req.body);
-      const { catalog } = await withDiscover(
-        await loadStoreCatalog(deps, body.locationId),
-        body.selection,
-        body.locationId,
-      );
-      res.json({
-        slot: body.slot,
-        options: namingDiscover(catalog, () =>
-          swapOptions(plannerInput(body, catalog), body.selection, body.slot),
-        ),
-      });
+      res.json(await planner.swapOptions(body, body.selection, body.slot));
     }),
   );
 

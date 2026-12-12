@@ -10,7 +10,7 @@ import {
   type StoreSection,
 } from '@meal-planner/core';
 import { sortByUnitPrice, type KrogerClient } from '../kroger';
-import type { StoreCatalog } from '../plans/plannerInput';
+import type { StoreCatalog } from '../plans/storePlanner';
 import {
   DiscoverNotConfiguredError,
   type DiscoverIngredient,

@@ -3,7 +3,7 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import { z } from 'zod';
 import { KrogerProductFinder } from '../discover/plannerRecipes';
 import type { KrogerClient } from '../kroger';
-import { loadStoreCatalog } from '../plans/plannerInput';
+import { loadStoreCatalog } from '../plans/storePlanner';
 import type { PriceService } from '../prices/priceService';
 import type { RecipeSource, UserRecipeStore } from '../recipes/recipeSource';
 import { buildIngredients, type BuiltIngredients } from './buildRecipe';

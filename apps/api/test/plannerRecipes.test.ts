@@ -17,7 +17,7 @@ import {
   type PlanningRecipe,
 } from '../src/discover/spoonacular';
 import type { KrogerCatalogItem } from '../src/kroger';
-import type { StoreCatalog } from '../src/plans/plannerInput';
+import type { StoreCatalog } from '../src/plans/storePlanner';
 
 const product = (
   id: string,
@@ -245,6 +245,7 @@ const baseCatalog = (): StoreCatalog => ({
     ['olive-oil', 799],
   ]),
   priceResults: [],
+  substituteFor: new Map(),
   pricesAsOf: null,
   stale: false,
 });
