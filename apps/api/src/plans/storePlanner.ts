@@ -57,6 +57,8 @@ export interface StoreCatalog {
   /** Effective price per package, keyed by the product actually bought. */
   prices: Map<string, number>;
   priceResults: PriceResult[];
+  /** The product bought in place of each unavailable one. */
+  substituteFor: Map<string, string>;
   /** Oldest price used, so the app can say "prices as of ...". */
   pricesAsOf: string | null;
   stale: boolean;
@@ -123,11 +125,7 @@ export class StorePlanner {
       new Map([...catalog.prices].map(([id, priceCents]) => [id, { priceCents }])),
     );
     const resultFor = new Map(catalog.priceResults.map((r) => [r.productId, r]));
-    const originalOf = new Map(
-      catalog.priceResults
-        .filter((r) => r.substituteProductId)
-        .map((r) => [r.substituteProductId!, r.productId]),
-    );
+    const originalOf = new Map([...catalog.substituteFor].map(([orig, sub]) => [sub, orig]));
     return {
       recipeId: recipe.id,
       locationId,
@@ -168,8 +166,8 @@ export class StorePlanner {
  * Ingredients with no price and no substitute are left unpriced, and the planner
  * excludes those recipes.
  *
- * Also used by user recipes to list priced products, until ingredient matching has a
- * module of its own.
+ * User recipes also call this to list priced products. That use moves out when
+ * ingredient matching gets a module of its own.
  */
 export async function loadStoreCatalog(
   deps: Pick<StorePlannerDeps, 'recipes' | 'prices' | 'products'>,
@@ -181,6 +179,7 @@ export async function loadStoreCatalog(
 async function priceCatalog(
   deps: Pick<StorePlannerDeps, 'prices' | 'products'>,
   locationId: string,
+  // Diet tags are dropped: the planner checks diets against each ingredient's product.
   sourced: ReadonlyArray<Recipe & { dietTags?: unknown }>,
 ): Promise<StoreCatalog> {
   const productIds = [...new Set(sourced.flatMap((r) => r.ingredients.map((i) => i.productId)))];
@@ -213,6 +212,7 @@ async function priceCatalog(
     products,
     prices,
     priceResults,
+    substituteFor,
     pricesAsOf: fetched[0] ?? null,
     stale: priceResults.some((r) => r.stale),
   };
@@ -231,17 +231,14 @@ function plannerInput(req: WeekRequest, catalog: StoreCatalog): PlannerInput {
   };
 }
 
-/** Planner errors quote recipes by id; say the recipe's name instead. */
+/** Planner errors quote recipes by id, like "lentil-soup"; say the recipe's name instead. */
 function namingRecipes<T>(catalog: StoreCatalog, fn: () => T): T {
   try {
     return fn();
   } catch (err) {
     if (!(err instanceof PlannerError)) throw err;
-    const names = new Map(catalog.recipes.map((r) => [r.id, r.name]));
-    const message = err.message.replace(/"([^"]+)"/g, (whole, id: string) => {
-      const name = names.get(id);
-      return name ? `"${name}"` : whole;
-    });
+    let message = err.message;
+    for (const r of catalog.recipes) message = message.replaceAll(`"${r.id}"`, `"${r.name}"`);
     throw new PlannerError(message);
   }
 }

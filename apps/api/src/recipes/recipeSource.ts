@@ -50,9 +50,10 @@ export type SourcedRecipe = Recipe & {
 };
 
 /**
- * Anything that can supply recipes to the planner. Today only our curated database
- * implements it; a Spoonacular-backed source could be added alongside without
- * touching the planner, as long as it maps ingredients to our products.
+ * Anything that can supply recipes to the planner. Our database implements it, and an
+ * in-memory adapter serves the seed data in tests. A Spoonacular-backed source could be
+ * added alongside without touching the planner, as long as it maps ingredients to our
+ * products.
  */
 export interface RecipeSource {
   readonly name: string;

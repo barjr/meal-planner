@@ -245,6 +245,7 @@ const baseCatalog = (): StoreCatalog => ({
     ['olive-oil', 799],
   ]),
   priceResults: [],
+  substituteFor: new Map(),
   pricesAsOf: null,
   stale: false,
 });

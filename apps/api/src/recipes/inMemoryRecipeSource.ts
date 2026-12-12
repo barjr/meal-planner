@@ -1,22 +1,17 @@
 import { recipeDietTags, type Product, type Recipe } from '@meal-planner/core';
-import type {
-  RecipeOrigin,
-  RecipeQuery,
-  RecipeSource,
-  RecipeSummary,
-  SourcedRecipe,
-} from './recipeSource';
+import type { RecipeQuery, RecipeSource, RecipeSummary, SourcedRecipe } from './recipeSource';
 
 /**
  * Recipes held in memory: the second adapter at the recipe seam, beside the database.
- * Tests use it with the seed data to exercise planning without Postgres.
+ * Tests use it with the seed data to exercise planning without Postgres. It serves
+ * curated recipes only: user recipes need the database.
  */
 export class InMemoryRecipeSource implements RecipeSource {
   readonly name = 'memory';
   private readonly recipes: SourcedRecipe[];
 
   constructor(
-    recipes: ReadonlyArray<Recipe & { origin?: RecipeOrigin }>,
+    recipes: readonly Recipe[],
     products: ReadonlyMap<string, Pick<Product, 'contains'>>,
   ) {
     this.recipes = [...recipes]
@@ -24,7 +19,7 @@ export class InMemoryRecipeSource implements RecipeSource {
       .map((r) => ({
         ...r,
         dietTags: recipeDietTags(r, products),
-        origin: r.origin ?? 'curated',
+        origin: 'curated' as const,
         link: null,
         nutritionEstimated: false,
         unpricedIngredients: [],
@@ -48,17 +43,21 @@ export class InMemoryRecipeSource implements RecipeSource {
   }
 
   async get(id: string): Promise<SourcedRecipe | null> {
-    return this.recipes.find((r) => r.id === id) ?? null;
+    const recipe = this.recipes.find((r) => r.id === id);
+    return recipe ? structuredClone(recipe) : null;
   }
 
   async getAll(query: RecipeQuery = {}): Promise<SourcedRecipe[]> {
     const diets = query.diets ?? [];
-    return this.recipes.filter(
-      (r) =>
-        (!query.mealType || r.mealType === query.mealType) &&
-        (!query.trendingOnly || r.isTrending) &&
-        (!query.origin || r.origin === query.origin) &&
-        diets.every((d) => r.dietTags.includes(d)),
+    // Copies, like the database returns, so callers can't change the stored recipes.
+    return structuredClone(
+      this.recipes.filter(
+        (r) =>
+          (!query.mealType || r.mealType === query.mealType) &&
+          (!query.trendingOnly || r.isTrending) &&
+          (!query.origin || r.origin === query.origin) &&
+          diets.every((d) => r.dietTags.includes(d)),
+      ),
     );
   }
 }
