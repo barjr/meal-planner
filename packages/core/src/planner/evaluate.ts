@@ -1,8 +1,10 @@
 import { buildShoppingList, packagesNeeded } from '../cost';
+import type { DailyTargets } from '../goals';
 import { PERISHABLE_SECTIONS, type Cents, type Product, type Recipe } from '../types';
 import {
   DAYS,
   type HouseholdMember,
+  type Macros,
   type PlannedMeal,
   type PlanEvaluation,
   type PlannerOptions,
@@ -17,6 +19,10 @@ export interface PlanContext {
   members: readonly HouseholdMember[];
   /** Weekly calorie target per member (daily x 7 x coverage). */
   targets: number[];
+  /** Each member's daily targets from their goal, or null when they have no goal. */
+  dailyTargets: Array<DailyTargets | null>;
+  /** Weekly macro targets per member (daily x 7 x coverage), or null without a goal. */
+  macroTargets: Array<Macros | null>;
   budgetCents: Cents;
   options: PlannerOptions;
   /** Recipes to steer away from (see PlannerInput.avoidRecipes). */
@@ -39,6 +45,18 @@ interface Week {
   mealCalories: number;
   /** Calories in one serving of each day's snack, summed over the week. */
   snackCalories: number;
+  /** Macros one person gets from a week of breakfasts, lunches and dinners. */
+  mealMacros: Macros;
+  /** Macros in one serving of each day's snack, summed over the week. */
+  snackMacros: Macros;
+}
+
+const zeroMacros = (): Macros => ({ proteinG: 0, carbsG: 0, fatG: 0 });
+
+function addMacros(into: Macros, recipe: Recipe, times = 1): void {
+  into.proteinG += recipe.nutrition.proteinG * times;
+  into.carbsG += recipe.nutrition.carbsG * times;
+  into.fatG += recipe.nutrition.fatG * times;
 }
 
 function week(ctx: PlanContext, sel: Selection): Week {
@@ -47,6 +65,8 @@ function week(ctx: PlanContext, sel: Selection): Week {
   const snacks: Recipe[] = [];
   let mealCalories = 0;
   let snackCalories = 0;
+  const mealMacros = zeroMacros();
+  const snackMacros = zeroMacros();
   const get = (id: string) => {
     const r = ctx.recipes.get(id);
     if (!r) throw new Error(`Unknown recipe "${id}"`);
@@ -56,27 +76,33 @@ function week(ctx: PlanContext, sel: Selection): Week {
     const breakfast = get(sel.breakfast[d]!);
     meals.push({ recipe: breakfast, servings: people });
     mealCalories += breakfast.nutrition.calories;
+    addMacros(mealMacros, breakfast);
 
     const lunchId = sel.lunch[d];
     if (lunchId === null || lunchId === undefined) {
       // Leftovers: the calories come from yesterday's dinner, already cooked double.
-      mealCalories += get(sel.dinner[d - 1]!).nutrition.calories;
+      const yesterday = get(sel.dinner[d - 1]!);
+      mealCalories += yesterday.nutrition.calories;
+      addMacros(mealMacros, yesterday);
     } else {
       const lunch = get(lunchId);
       meals.push({ recipe: lunch, servings: people });
       mealCalories += lunch.nutrition.calories;
+      addMacros(mealMacros, lunch);
     }
 
     const dinner = get(sel.dinner[d]!);
     const feedsTomorrow = d + 1 < DAYS && sel.lunch[d + 1] === null;
     meals.push({ recipe: dinner, servings: people * (feedsTomorrow ? 2 : 1) });
     mealCalories += dinner.nutrition.calories;
+    addMacros(mealMacros, dinner);
 
     const snack = get(sel.snack[d]!);
     snacks.push(snack);
     snackCalories += snack.nutrition.calories;
+    addMacros(snackMacros, snack);
   }
-  return { meals, snacks, mealCalories, snackCalories };
+  return { meals, snacks, mealCalories, snackCalories, mealMacros, snackMacros };
 }
 
 function withSnacks(w: Week, snacksPerDay: readonly number[]): Cooked[] {
@@ -136,6 +162,21 @@ function quickCost(ctx: PlanContext, cooked: readonly Cooked[]): { cost: number;
   return { cost, waste };
 }
 
+/**
+ * Mean relative error of protein, carbs and fat for one person. A target of 0 g (set by
+ * hand) is skipped, since any amount would be an infinite relative error.
+ */
+export function macroErrorOf(planned: Macros, target: Macros): number {
+  let sum = 0;
+  let n = 0;
+  for (const key of ['proteinG', 'carbsG', 'fatG'] as const) {
+    if (target[key] <= 0) continue;
+    sum += Math.abs(planned[key] - target[key]) / target[key];
+    n++;
+  }
+  return n ? sum / n : 0;
+}
+
 function countRepeats(ids: ReadonlyArray<string | null>): number {
   const present = ids.filter((x): x is string => x !== null);
   return present.length - new Set(present).size;
@@ -156,6 +197,18 @@ export function evaluate(ctx: PlanContext, sel: Selection, full = false): PlanEv
   const target = ctx.targets.reduce((a, b) => a + b, 0);
   const calorieError =
     planned.reduce((sum, p, i) => sum + Math.abs(p - ctx.targets[i]!), 0) / target;
+
+  const plannedMacros: Macros[] = snacksPerDay.map((k) => ({
+    proteinG: wk.mealMacros.proteinG + k * wk.snackMacros.proteinG,
+    carbsG: wk.mealMacros.carbsG + k * wk.snackMacros.carbsG,
+    fatG: wk.mealMacros.fatG + k * wk.snackMacros.fatG,
+  }));
+  const macroErrors = ctx.macroTargets.flatMap((t, i) =>
+    t ? [macroErrorOf(plannedMacros[i]!, t)] : [],
+  );
+  const macroError = macroErrors.length
+    ? macroErrors.reduce((a, b) => a + b, 0) / macroErrors.length
+    : null;
   const overBudget = Math.max(0, cost - ctx.budgetCents);
   const repeats = {
     breakfast: countRepeats(sel.breakfast),
@@ -173,6 +226,7 @@ export function evaluate(ctx: PlanContext, sel: Selection, full = false): PlanEv
   const score =
     (overBudget / 100) * w.overBudgetPerDollar +
     calorieError * 100 * w.caloriePerPct +
+    (macroError ?? 0) * 100 * w.macroPerPct +
     (waste / 100) * w.wastePerDollar +
     (cost / ctx.budgetCents) * 100 * w.spendPerPct +
     repeats.breakfast * w.breakfastRepeat +
@@ -192,10 +246,23 @@ export function evaluate(ctx: PlanContext, sel: Selection, full = false): PlanEv
       snacksPerDay: snacksPerDay[i]!,
       plannedCalories: planned[i]!,
       targetCalories: ctx.targets[i]!,
+      goal: m.goal?.goal ?? null,
+      dailyTargets: ctx.dailyTargets[i]!,
+      plannedMacros: plannedMacros[i]!,
+      targetMacros: ctx.macroTargets[i]!,
     })),
     caloriesPlanned: planned.reduce((a, b) => a + b, 0),
     calorieTarget: target,
     calorieError,
+    macrosPlanned: plannedMacros.reduce(
+      (sum, m) => ({
+        proteinG: sum.proteinG + m.proteinG,
+        carbsG: sum.carbsG + m.carbsG,
+        fatG: sum.fatG + m.fatG,
+      }),
+      zeroMacros(),
+    ),
+    macroError,
     wasteCents: Math.round(waste),
     repeats,
     leftoverLunches,
