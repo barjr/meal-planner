@@ -37,6 +37,9 @@ builds.
   or per pound of an optional body weight, and any number can be edited. The planner
   aims for those macros, the week shows each person's progress against them, and swaps
   show how an option changes the week's protein.
+- **Daily food log.** The Today tab shows what each person has eaten against their
+  calorie and macro targets. Tap **I ate this** on a planned meal, or quick-add anything
+  else. The log stays on the phone, like the household profile.
 - **Live store prices.** Every ingredient is priced at the shopper's chosen Kroger store
   through Kroger's public API, cached for a day, with a substitute when something is
   out of stock.
