@@ -78,6 +78,11 @@ export function fieldErrors(
       const cal = Number(m.calories);
       if (!Number.isInteger(cal) || cal < 500 || cal > 6000)
         errors.push(`${who}'s daily calories must be 500 to 6,000.`);
+      if (
+        m.name.trim() &&
+        members.findIndex((o) => o.name.trim().toLowerCase() === m.name.trim().toLowerCase()) < i
+      )
+        errors.push(`Two people are named ${m.name.trim()}. Give each person their own name.`);
       if (m.goal) errors.push(...goalErrors(m.goal, who));
       return errors;
     }),

@@ -15,6 +15,7 @@ describe('validate', () => {
     ['120', [{ ...member, name: ' ' }], store, /needs a name/],
     ['120', [{ ...member, calories: '200' }], store, /500 to 6,000/],
     ['120', [member], null, /store/],
+    ['120', [member, { ...member, name: 'sam ' }], store, /Two people are named sam/],
   ] as const)('rejects budget %p', (budget, members, s, message) => {
     expect(validate(budget, [...members], s).join(' ')).toMatch(message);
   });

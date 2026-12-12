@@ -11,6 +11,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppStateProvider } from '../state/AppState';
+import { FoodLogProvider } from '../state/foodLog';
 import { colors } from '../theme';
 import { headerOptions } from '../theme/navigation';
 
@@ -37,29 +38,31 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <AppStateProvider>
-        <StatusBar style="dark" />
-        <Stack
-          screenOptions={{
-            ...headerOptions,
-            headerTintColor: colors.text,
-            // A solid header, so screen content always starts below it.
-            headerTransparent: false,
-            headerBackButtonDisplayMode: 'minimal',
-            contentStyle: { backgroundColor: colors.background },
-          }}
-        >
-          <Stack.Screen name="index" options={{ headerShown: false }} />
-          <Stack.Screen name="(tabs)" options={{ headerShown: false, title: 'Back' }} />
-          <Stack.Screen name="swap/[day]/[meal]" options={{ title: 'Swap a meal' }} />
-          <Stack.Screen name="recipe/[id]" options={{ title: '' }} />
-          <Stack.Screen name="add-recipe" options={{ title: 'Add a recipe' }} />
-          <Stack.Screen name="kroger-connected" options={{ headerShown: false }} />
-          {/* Setup has its own Back and Skip, so no header and no swipe away mid-step. */}
-          <Stack.Screen
-            name="onboarding"
-            options={{ headerShown: false, gestureEnabled: false, animation: 'fade' }}
-          />
-        </Stack>
+        <FoodLogProvider>
+          <StatusBar style="dark" />
+          <Stack
+            screenOptions={{
+              ...headerOptions,
+              headerTintColor: colors.text,
+              // A solid header, so screen content always starts below it.
+              headerTransparent: false,
+              headerBackButtonDisplayMode: 'minimal',
+              contentStyle: { backgroundColor: colors.background },
+            }}
+          >
+            <Stack.Screen name="index" options={{ headerShown: false }} />
+            <Stack.Screen name="(tabs)" options={{ headerShown: false, title: 'Back' }} />
+            <Stack.Screen name="swap/[day]/[meal]" options={{ title: 'Swap a meal' }} />
+            <Stack.Screen name="recipe/[id]" options={{ title: '' }} />
+            <Stack.Screen name="add-recipe" options={{ title: 'Add a recipe' }} />
+            <Stack.Screen name="kroger-connected" options={{ headerShown: false }} />
+            {/* Setup has its own Back and Skip, so no header and no swipe away mid-step. */}
+            <Stack.Screen
+              name="onboarding"
+              options={{ headerShown: false, gestureEnabled: false, animation: 'fade' }}
+            />
+          </Stack>
+        </FoodLogProvider>
       </AppStateProvider>
     </SafeAreaProvider>
   );
