@@ -10,3 +10,7 @@ product-mapping.json
 .next/
 out/
 *.tsbuildinfo
+
+# Personal Claude Code and Impeccable settings
+.claude/settings.local.json
+.impeccable/config.local.json
