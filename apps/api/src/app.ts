@@ -1,4 +1,11 @@
-import { DIET_TAGS, MEAL_TYPES, PlannerError, type DietTag } from '@meal-planner/core';
+import {
+  BODY_WEIGHT_LB,
+  DIET_TAGS,
+  GOALS,
+  MEAL_TYPES,
+  PlannerError,
+  type DietTag,
+} from '@meal-planner/core';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { z, ZodError } from 'zod';
 import {
@@ -81,6 +88,23 @@ const member = z.object({
   name: z.string().trim().min(1).max(40),
   dailyCalories: z.number().int().min(500).max(6000),
   restrictions: z.array(z.enum(DIET_TAGS)).max(DIET_TAGS.length).default([]),
+  /** Optional goal; without one the member is planned for calories only. */
+  goal: z
+    .object({
+      goal: z.enum(GOALS),
+      bodyWeightLb: z.number().min(BODY_WEIGHT_LB.min).max(BODY_WEIGHT_LB.max).optional(),
+      overrides: z
+        .object({
+          calories: z.number().int().min(500).max(6000).optional(),
+          proteinG: z.number().min(0).max(1000).optional(),
+          carbsG: z.number().min(0).max(1000).optional(),
+          fatG: z.number().min(0).max(1000).optional(),
+        })
+        .strict()
+        .optional(),
+    })
+    .strict()
+    .optional(),
 });
 
 const planBody = z.object({
