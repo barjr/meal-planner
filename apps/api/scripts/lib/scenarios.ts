@@ -2,7 +2,13 @@
  * Random households and budgets shared by the benchmark scripts, so every script
  * measures the same 300 weeks and results can be compared across scripts.
  */
-import { createRandom, type DietTag, type HouseholdMember } from '@meal-planner/core';
+import {
+  createRandom,
+  GOALS,
+  type DietTag,
+  type Goal,
+  type HouseholdMember,
+} from '@meal-planner/core';
 
 /** Seed for the household generator. Changing it changes every published number. */
 export const SCENARIO_SEED = 2026;
@@ -68,3 +74,27 @@ export const quantile = (xs: number[], q: number) => {
   const sorted = [...xs].sort((a, b) => a - b);
   return sorted[Math.min(sorted.length - 1, Math.max(0, Math.ceil(q * sorted.length) - 1))]!;
 };
+
+/** Seed for assigning goals, kept apart from SCENARIO_SEED so the households don't change. */
+export const GOAL_SEED = 7;
+
+/**
+ * Give each person in a scenario a goal: adults are split evenly between maintenance,
+ * cutting and bulking, half of them with a body weight of 120–240 lb; children stay on
+ * maintenance. Uses its own random stream, so the households match the other scripts.
+ */
+export function createGoalAssigner(seed = GOAL_SEED): (s: Scenario) => Scenario {
+  const random = createRandom(seed);
+  return (s) => ({
+    ...s,
+    members: s.members.map((m) => {
+      const child = m.dailyCalories < 1800;
+      const goal: Goal = child ? 'maintenance' : GOALS[Math.floor(random() * GOALS.length)]!;
+      const withWeight = !child && random() < 0.5;
+      return {
+        ...m,
+        goal: withWeight ? { goal, bodyWeightLb: 120 + 10 * Math.floor(random() * 13) } : { goal },
+      };
+    }),
+  });
+}
