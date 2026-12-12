@@ -28,7 +28,7 @@ export function Features() {
       aria-labelledby="features-title"
       className="mx-auto max-w-6xl scroll-mt-20 px-6 pt-28"
     >
-      <Reveal>
+      <Reveal variant="left">
         <SectionHeading
           id="features-title"
           eyebrow="Features"
@@ -42,7 +42,8 @@ export function Features() {
             <Reveal
               as="li"
               key={feature.title}
-              delay={(i % 3) * 90}
+              delay={(i % 3) * 120}
+              variant="scale"
               className="group rounded-[20px] border border-border bg-surface p-7 hover:border-border-strong hover:shadow-[0_12px_32px_-16px_rgb(15_31_26/0.18)]"
             >
               <span className="flex size-10 items-center justify-center rounded-[10px] bg-primary-soft text-primary transition-transform duration-300 group-hover:scale-110">
