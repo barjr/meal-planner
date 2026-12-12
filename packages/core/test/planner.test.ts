@@ -208,6 +208,71 @@ describe('planWeek: prices and staples', () => {
   });
 });
 
+describe('items on hand', () => {
+  const input = { ...baseInput, budgetCents: 30000, members: couple };
+  const { selection, evaluation } = planWeek(input);
+  const line = (ev: typeof evaluation, id: string) =>
+    ev.shoppingList.lines.find((l) => l.productId === id);
+  const bought = evaluation.shoppingList.lines.find(
+    (l) => !l.isStaple && (l.lineTotalCents ?? 0) > 0,
+  )!;
+
+  it('frees the whole cost of an item you already have', () => {
+    const ev = evaluatePlan({ ...input, onHand: [bought.productId] }, selection);
+    expect(ev.costCents).toBe(evaluation.costCents - bought.lineTotalCents!);
+    expect(ev.budgetLeftCents).toBe(evaluation.budgetLeftCents + bought.lineTotalCents!);
+    expect(ev.shoppingList.totalCents).toBe(
+      evaluation.shoppingList.totalCents - bought.lineTotalCents!,
+    );
+  });
+
+  it('keeps the item on the list at no cost, so it can be unmarked', () => {
+    const ev = evaluatePlan({ ...input, onHand: [bought.productId] }, selection);
+    expect(line(ev, bought.productId)).toMatchObject({
+      packages: bought.packages,
+      lineTotalCents: 0,
+    });
+  });
+
+  it('works for any product, not just staples', () => {
+    expect(bought.isStaple).toBe(false);
+    const ev = evaluatePlan({ ...input, onHand: [bought.productId] }, selection);
+    expect(ev.costCents).toBeLessThan(evaluation.costCents);
+  });
+
+  it('leaves everything else priced as before', () => {
+    const ev = evaluatePlan({ ...input, onHand: [bought.productId] }, selection);
+    for (const l of evaluation.shoppingList.lines) {
+      if (l.productId === bought.productId) continue;
+      expect(line(ev, l.productId)?.lineTotalCents).toBe(l.lineTotalCents);
+    }
+  });
+
+  it('ignores ids that are not products', () => {
+    const ev = evaluatePlan({ ...input, onHand: ['not-a-product'] }, selection);
+    expect(ev.costCents).toBe(evaluation.costCents);
+  });
+
+  it('keeps recipes whose unpriced ingredient is on hand', () => {
+    const prices = new Map(baseInput.prices);
+    prices.delete('chicken');
+    const without = plan(30000, couple, { prices });
+    const withIt = plan(30000, couple, { prices, onHand: ['chicken'] });
+    const excluded = (r: typeof without) => r.excluded.filter((e) => e.reason === 'unpriced');
+    expect(excluded(without).length).toBeGreaterThan(0);
+    expect(excluded(withIt)).toHaveLength(0);
+  });
+
+  it('lets swap options count on-hand items as free', () => {
+    const slot = { day: 0, meal: 'dinner' as const };
+    const before = swapOptions(input, selection, slot).find((o) => o.isCurrent)!;
+    const after = swapOptions({ ...input, onHand: [bought.productId] }, selection, slot).find(
+      (o) => o.isCurrent,
+    )!;
+    expect(after.budgetLeftCents).toBe(before.budgetLeftCents + bought.lineTotalCents!);
+  });
+});
+
 describe('planWeek: leftovers', () => {
   it('cooks a double batch of a dinner that becomes the next lunch', () => {
     const r = plan(15000);
