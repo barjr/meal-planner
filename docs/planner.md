@@ -64,7 +64,8 @@ target gets a warning such as "Meals and snacks cover 82% of Sam's calorie targe
 **A new week.** A new seed alone mostly reshuffles the same good recipes (two plans for
 two people at $150 shared about 5 of 7 dinners). So "Plan a new week" sends a fresh seed
 and the recipes of the week it replaces, and each meal that reuses one costs a small
-penalty (4 points, about one percentage point of calorie accuracy). Budget still wins:
+penalty (4 points, about 1.3 percentage points of calorie accuracy). Leftover lunches
+don't count as reuse, so a new week may lean on them slightly more. Budget still wins:
 it's a preference, not a rule. Over 20 pairs of weeks at $150 for two, the new week
 shared 0.1 of 7 dinners on average (was 5.1), every week stayed within budget, and
 calorie error went from 0.7% to 0.8%. On tight budgets fewer cheap recipes exist, so

@@ -92,7 +92,7 @@ const planBody = z.object({
   onHand: z.array(z.string().min(1)).max(200).default([]),
   seed: z.number().int().nonnegative().optional(),
   /** Recipes from the week being replaced; "Plan a new week" leans away from them. */
-  avoidRecipeIds: z.array(z.string().min(1)).max(100).default([]),
+  avoidRecipeIds: z.array(z.string().min(1).max(200)).max(100).default([]),
 });
 
 const selection = z.object({
@@ -102,7 +102,8 @@ const selection = z.object({
   snack: z.array(z.string().min(1)).length(7),
 });
 
-const evaluateBody = planBody.extend({ selection });
+// Scoring a week the user already has never leans away from anything.
+const evaluateBody = planBody.omit({ avoidRecipeIds: true }).extend({ selection });
 const swapBody = evaluateBody.extend({
   slot: z.object({ day: z.number().int().min(0).max(6), meal: z.enum(MEAL_TYPES) }),
 });
