@@ -11,6 +11,9 @@ export default tseslint.config(
       '**/.next/**',
       'apps/web/out/**',
       'apps/web/next-env.d.ts',
+      // Third-party Impeccable skill, installed by its own installer.
+      '.claude/skills/impeccable/**',
+      '.claude/agents/impeccable-*.md',
     ],
   },
   js.configs.recommended,
