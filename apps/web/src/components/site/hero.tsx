@@ -11,7 +11,7 @@ export function Hero() {
     <section id="top" aria-labelledby="hero-title" className="relative overflow-hidden">
       <div className="bg-grid absolute inset-0" aria-hidden="true" />
       <div
-        className="absolute left-1/2 top-[360px] h-[420px] w-[720px] max-w-full -translate-x-1/2 bg-[radial-gradient(closest-side,rgb(52_211_153/0.28),transparent)] blur-xl"
+        className="absolute left-1/2 top-[360px] h-[420px] w-[720px] max-w-full -translate-x-1/2 bg-[radial-gradient(closest-side,rgb(52_211_153/0.28),transparent)]"
         aria-hidden="true"
       />
 
@@ -111,7 +111,8 @@ function PhoneFrame({
 }) {
   return (
     <div
-      className={`${motion} absolute left-1/2 w-[230px] rounded-[40px] bg-ink p-2.5 shadow-[0_40px_80px_-24px_rgb(15_31_26/0.45)] will-change-transform sm:w-[270px] sm:rounded-[44px] ${className ?? ''}`}
+      data-scroll-motion={motion}
+      className={`absolute left-1/2 w-[230px] rounded-[40px] bg-ink p-2.5 shadow-[0_40px_80px_-24px_rgb(15_31_26/0.45)] will-change-transform sm:w-[270px] sm:rounded-[44px] ${className ?? ''}`}
     >
       <Image
         src={src}
@@ -143,7 +144,10 @@ function FloatingStat({
   labelClass: string;
 }) {
   return (
-    <div className={`${motion} absolute hidden md:block ${position}`}>
+    <div
+      data-scroll-motion={motion}
+      className={`absolute hidden will-change-transform md:block ${position}`}
+    >
       <div
         className={`animate-float rounded-2xl px-4 py-3.5 text-left shadow-[0_16px_40px_-16px_rgb(0_0_0/0.25)] ${className}`}
       >

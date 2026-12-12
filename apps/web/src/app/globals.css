@@ -49,9 +49,6 @@
 }
 
 @layer base {
-  html {
-    scroll-behavior: smooth;
-  }
   body {
     @apply bg-background text-foreground font-sans antialiased;
   }
@@ -102,29 +99,11 @@
   transform: translateY(24px) scale(0.95);
 }
 
-/* Hero phones fan apart and the stat cards drift as the hero scrolls away. */
-.phone-back {
-  transform: translateX(calc(var(--scroll, 0) * -70px)) rotate(calc(var(--scroll, 0) * -5deg));
-}
-.phone-front {
-  transform: translateX(calc(var(--scroll, 0) * 50px)) translateY(calc(var(--scroll, 0) * -40px))
-    rotate(calc(var(--scroll, 0) * 4deg));
-}
-.drift-up {
-  transform: translateY(calc(var(--scroll, 0) * -90px));
-}
-.drift-down {
-  transform: translateY(calc(var(--scroll, 0) * 60px));
-}
-
 /*
  * "Reduce motion" (Windows: Settings > Accessibility > Visual effects > Animation
  * effects off): keep the fades so the page still feels alive, but drop all movement.
  */
 @media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
-  }
   [data-reveal] {
     transform: none !important;
     transition: opacity 0.8s ease-out;
