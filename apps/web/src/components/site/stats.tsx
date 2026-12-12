@@ -1,4 +1,3 @@
-import { Reveal } from '@/components/ui/reveal';
 import { stats } from '@/content/site';
 
 /**
@@ -14,18 +13,16 @@ export function Stats() {
       className="scroll-mt-20 border-y border-border bg-surface"
     >
       <ul className="mx-auto grid max-w-6xl grid-cols-1 px-6 py-6 sm:grid-cols-2 sm:py-10 lg:grid-cols-4">
-        {stats.map((stat, i) => (
-          <Reveal
-            as="li"
+        {stats.map((stat) => (
+          <li
             key={stat.label}
-            delay={i * 80}
             className="flex flex-col gap-1.5 border-border py-5 max-sm:not-first:border-t sm:px-6 sm:py-2 sm:max-lg:nth-[n+3]:mt-8 lg:not-first:border-l lg:first:pl-0 sm:max-lg:odd:pl-0 sm:max-lg:even:border-l"
           >
             <span className="font-display text-[40px] font-extrabold leading-none tracking-[-0.03em] tabular-nums">
               {stat.value}
             </span>
             <span className="text-sm leading-snug text-muted">{stat.label}</span>
-          </Reveal>
+          </li>
         ))}
       </ul>
       <p className="mx-auto max-w-6xl px-6 pb-8 text-xs text-muted">

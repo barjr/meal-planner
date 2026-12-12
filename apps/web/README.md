@@ -19,19 +19,14 @@ pnpm --filter @meal-planner/web build      # static site in apps/web/out/
 ```
 src/app/                 Root layout (fonts, metadata), page and global styles/tokens
 src/components/site/     Page sections: navbar, hero, stats, features, how it works, CTA
-src/components/ui/       Reusable pieces: Button, SectionHeading, Reveal
+src/components/ui/       Reusable pieces: Button, SectionHeading
 src/content/site.ts      All copy, stats and links in one place
 public/screens/          App screenshots (copied from docs/images)
 ```
 
 ## Animations
 
-- The hero fades up in a short stagger on load, and its two stat cards float gently.
-- Everything below the hero uses `<Reveal>`, which fades and lifts content in the first
-  time it scrolls into view (IntersectionObserver, no animation library). Grid items
-  stagger with a `delay`.
-- Content is visible until JavaScript runs, so nothing is lost with scripts off, and all
-  motion is turned off for people who set "reduce motion".
+None: the page is static. Hover states change colour only.
 
 ## Tests
 
@@ -40,8 +35,6 @@ public/screens/          App screenshots (copied from docs/images)
 - `test/stats.test.ts`: the quoted numbers match `docs/planner-results.md` and
   `docs/measurements/savings.md`, so re-running a benchmark that changes them fails until
   the page is updated.
-- `test/reveal.test.tsx`: scroll reveal hides then shows content, and never hides it under
-  reduced motion or without IntersectionObserver.
 
 ## Deploying
 

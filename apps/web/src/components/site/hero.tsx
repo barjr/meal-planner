@@ -17,7 +17,7 @@ export function Hero() {
       <div className="relative mx-auto flex max-w-6xl flex-col items-center px-6 pb-12 pt-20 text-center sm:pt-24">
         <a
           href="#results"
-          className="animate-fade-up inline-flex items-center gap-2.5 rounded-full border border-border-strong bg-surface py-1 pl-1 pr-3.5 text-[13px] font-medium shadow-sm transition-colors hover:border-primary"
+          className="inline-flex items-center gap-2.5 rounded-full border border-border-strong bg-surface py-1 pl-1 pr-3.5 text-[13px] font-medium shadow-sm transition-colors hover:border-primary"
         >
           <span className="rounded-full bg-primary-soft px-2.5 py-0.5 font-semibold text-primary-hover">
             New
@@ -28,18 +28,18 @@ export function Hero() {
 
         <h1
           id="hero-title"
-          className="animate-fade-up mt-7 max-w-4xl font-display text-[40px] font-extrabold leading-[1.04] tracking-[-0.025em] [animation-delay:80ms] sm:text-6xl lg:text-[72px]"
+          className="mt-7 max-w-4xl font-display text-[40px] font-extrabold leading-[1.04] tracking-[-0.025em] sm:text-6xl lg:text-[72px]"
         >
           A week of meals that fits your <span className="text-primary">grocery budget</span>
         </h1>
 
-        <p className="animate-fade-up mt-6 max-w-[620px] text-lg leading-relaxed text-muted [animation-delay:160ms] sm:text-[19px]">
+        <p className="mt-6 max-w-[620px] text-lg leading-relaxed text-muted sm:text-[19px]">
           Tell it what you can spend and who you are feeding. It plans 21 meals that stay under
           budget, hit everyone&apos;s calories and share ingredients, then hands you a priced
           shopping list.
         </p>
 
-        <div className="animate-fade-up mt-9 flex flex-wrap justify-center gap-3 [animation-delay:240ms]">
+        <div className="mt-9 flex flex-wrap justify-center gap-3">
           <Button href={REPO_URL}>
             View the code
             <ArrowRight aria-hidden="true" />
@@ -49,11 +49,11 @@ export function Hero() {
             See how it works
           </Button>
         </div>
-        <p className="animate-fade-up mt-5 text-[13px] text-muted [animation-delay:300ms]">
+        <p className="mt-5 text-[13px] text-muted">
           Free for iPhone and Android · No account needed
         </p>
 
-        <div className="animate-fade-up relative mt-16 h-[460px] w-full max-w-[760px] [animation-delay:380ms] sm:h-[600px]">
+        <div className="relative mt-16 h-[460px] w-full max-w-[760px] sm:h-[600px]">
           <PhoneFrame
             src="/screens/shopping.png"
             alt="Shopping list grouped by store section with Kroger prices"
@@ -73,7 +73,7 @@ export function Hero() {
             labelClass="text-muted"
           />
           <FloatingStat
-            className="right-0 top-[330px] bg-ink text-white [animation-delay:-3s]"
+            className="right-0 top-[330px] bg-ink text-white"
             label="Calories planned"
             value="100% of target"
             valueClass="text-ink-accent"
@@ -131,7 +131,7 @@ function FloatingStat({
 }) {
   return (
     <div
-      className={`animate-float absolute hidden rounded-2xl px-4 py-3.5 text-left shadow-[0_16px_40px_-16px_rgb(0_0_0/0.25)] md:block ${className}`}
+      className={`absolute hidden rounded-2xl px-4 py-3.5 text-left shadow-[0_16px_40px_-16px_rgb(0_0_0/0.25)] md:block ${className}`}
     >
       <div className={`text-xs font-medium ${labelClass}`}>{label}</div>
       <div className={`font-display text-2xl font-extrabold tabular-nums ${valueClass}`}>
