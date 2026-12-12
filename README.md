@@ -32,6 +32,11 @@ builds.
   budget**, land close to each person's calorie target with **one serving per person**,
   **reuse ingredients** across meals, buy **whole packages**, and count **pantry
   staples once**.
+- **Goals and macros.** Each person can pick a goal: maintain, cut or bulk. The goal
+  sets their calorie target and daily protein, carbs and fat, either from their calories
+  or per pound of an optional body weight, and any number can be edited. The planner
+  aims for those macros, the week shows each person's progress against them, and swaps
+  show how an option changes the week's protein.
 - **Live store prices.** Every ingredient is priced at the shopper's chosen Kroger store
   through Kroger's public API, cached for a day, with a substitute when something is
   out of stock.
