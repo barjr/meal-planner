@@ -65,8 +65,13 @@ describe('dailyTargets from the goal split', () => {
     });
   });
 
-  it('rounds calories to the nearest 10', () => {
+  it('rounds adjusted calories to the nearest 10', () => {
     expect(dailyTargets(2345, { goal: 'cutting' }).calories).toBe(1880);
+    expect(dailyTargets(2345, { goal: 'bulking' }).calories).toBe(2580);
+  });
+
+  it('keeps maintenance calories exactly as entered', () => {
+    expect(dailyTargets(2155, { goal: 'maintenance' }).calories).toBe(2155);
   });
 
   it.each(GOALS)('%s macros add back up to the calorie target', (goal) => {
@@ -87,6 +92,22 @@ describe('dailyTargets with a body weight', () => {
       carbsG: 118,
       fatG: 45,
     });
+  });
+
+  it('bulking with a weight splits the rest 50:25 carbs to fat', () => {
+    // 2750 kcal, 160 g protein (640 kcal); 2110 kcal left, two thirds carbs.
+    expect(dailyTargets(2500, { goal: 'bulking', bodyWeightLb: 200 })).toEqual({
+      calories: 2750,
+      proteinG: 160,
+      carbsG: 352,
+      fatG: 78,
+    });
+  });
+
+  it.each(GOALS)('%s keeps its carbs-to-fat calorie ratio with a weight', (goal) => {
+    const t = dailyTargets(2400, { goal, bodyWeightLb: 170 });
+    const { carbs, fat } = GOAL_PRESETS[goal].split;
+    expect((t.carbsG * KCAL_PER_G.carbs) / (t.fatG * KCAL_PER_G.fat)).toBeCloseTo(carbs / fat, 1);
   });
 
   it('uses 0.8 g per lb for maintenance and bulking', () => {
@@ -137,6 +158,11 @@ describe('dailyTargets with numbers set by hand', () => {
   it('carbs fill what overridden fat leaves', () => {
     // 2000 kcal: 125 g protein (500) + 100 g fat (900) leaves 600 kcal of carbs.
     expect(dailyTargets(2000, { goal: 'maintenance', overrides: { fatG: 100 } }).carbsG).toBe(150);
+  });
+
+  it('floors the other macro at zero when one override takes every calorie left', () => {
+    expect(dailyTargets(2000, { goal: 'maintenance', overrides: { carbsG: 500 } }).fatG).toBe(0);
+    expect(dailyTargets(2000, { goal: 'maintenance', overrides: { fatG: 300 } }).carbsG).toBe(0);
   });
 
   it('keeps both carbs and fat when both are set, even if they do not add up', () => {

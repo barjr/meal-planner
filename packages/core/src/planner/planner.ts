@@ -1,5 +1,5 @@
 import { suitsHousehold, type DietTag } from '../diet';
-import { BODY_WEIGHT_LB, dailyTargets, isGoal, type DailyTargets } from '../goals';
+import { BODY_WEIGHT_LB, dailyTargets, isGoal, macroCalories, type DailyTargets } from '../goals';
 import type { MealType, Recipe } from '../types';
 import { MEAL_TYPES } from '../types';
 import { evaluate, type PlanContext } from './evaluate';
@@ -82,7 +82,24 @@ function prepare(input: PlannerInput): Prepared {
     }
   }
 
+  // A week of targets: daily x 7 days x the share the plan covers.
+  const week = DAYS * options.calorieCoverage;
+  const daily: Array<DailyTargets | null> = input.members.map((m) =>
+    m.goal ? dailyTargets(m.dailyCalories, m.goal) : null,
+  );
+
   const warnings: string[] = [];
+  input.members.forEach((m, i) => {
+    // Numbers set by hand (or a heavy body weight) can disagree with the calorie target.
+    const t = daily[i];
+    if (!t) return;
+    const share = macroCalories(t) / t.calories;
+    if (share < 0.9 || share > 1.1) {
+      warnings.push(
+        `${m.name}'s protein, carbs and fat add up to ${Math.round(macroCalories(t)).toLocaleString('en-US')} calories, but their calorie target is ${t.calories.toLocaleString('en-US')}.`,
+      );
+    }
+  });
   for (const meal of MEAL_TYPES) {
     if (byMeal[meal].length === 0) {
       throw new PlannerError(
@@ -95,12 +112,6 @@ function prepare(input: PlannerInput): Prepared {
       `Only ${byMeal.dinner.length} dinner recipes fit this household, so some dinners repeat.`,
     );
   }
-
-  // A week of targets: daily x 7 days x the share the plan covers.
-  const week = DAYS * options.calorieCoverage;
-  const daily: Array<DailyTargets | null> = input.members.map((m) =>
-    m.goal ? dailyTargets(m.dailyCalories, m.goal) : null,
-  );
 
   return {
     ctx: {

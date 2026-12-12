@@ -163,15 +163,19 @@ function quickCost(ctx: PlanContext, cooked: readonly Cooked[]): { cost: number;
 }
 
 /**
- * Mean relative error of protein, carbs and fat for one person. A target of 0 g (set by
- * hand) is skipped, since any amount would be an infinite relative error.
+ * Mean relative error of protein, carbs and fat for one person. Each macro's miss is
+ * capped at 100%, so a tiny target (a hand-set 1 g of fat, say) can't swamp the score
+ * and outweigh the budget. A target of 0 g is skipped.
  */
+/** Largest relative miss one macro can add to a person's macro error. */
+export const MAX_MACRO_MISS = 1;
+
 export function macroErrorOf(planned: Macros, target: Macros): number {
   let sum = 0;
   let n = 0;
   for (const key of ['proteinG', 'carbsG', 'fatG'] as const) {
     if (target[key] <= 0) continue;
-    sum += Math.abs(planned[key] - target[key]) / target[key];
+    sum += Math.min(MAX_MACRO_MISS, Math.abs(planned[key] - target[key]) / target[key]);
     n++;
   }
   return n ? sum / n : 0;

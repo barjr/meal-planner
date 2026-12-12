@@ -10,7 +10,7 @@ import {
   type PlannerInput,
 } from '../src/planner';
 import type { Recipe } from '../src/types';
-import { baseInput, couple, recipes as caloriesOnlyRecipes } from './plannerFixtures';
+import { baseInput, couple, family, recipes as caloriesOnlyRecipes } from './plannerFixtures';
 
 /**
  * The shared fixtures carry calories only. Give them macros: recipes with chicken or eggs
@@ -45,6 +45,106 @@ const cutter: HouseholdMember = {
 };
 
 describe('planWeek without goals', () => {
+  // Captured from the planner before goals existed (commit 8e4ece8), on the calorie-only
+  // fixtures, so plans for households without goals can't drift.
+  it.each([
+    [
+      'couple',
+      couple,
+      15000,
+      {
+        breakfast: [
+          'eggs-spinach',
+          'cheese-toast',
+          'eggs-spinach',
+          'egg-toast',
+          'egg-toast',
+          'eggs-spinach',
+          'egg-toast',
+        ],
+        lunch: [
+          'rice-beans',
+          null,
+          'pasta-salad',
+          'bean-soup',
+          null,
+          'chicken-rice-lunch',
+          'grilled-cheese',
+        ],
+        dinner: [
+          'chicken-pasta',
+          'chicken-spinach',
+          'beans-rice',
+          'chili',
+          'frittata',
+          'fried-rice',
+          'spinach-pasta',
+        ],
+        snack: [
+          'boiled-eggs',
+          'roasted-beans',
+          'boiled-eggs',
+          'roasted-beans',
+          'boiled-eggs',
+          'boiled-eggs',
+          'boiled-eggs',
+        ],
+      },
+      22.259523809523813,
+    ],
+    [
+      'family',
+      family,
+      9000,
+      {
+        breakfast: [
+          'egg-toast',
+          'oatmeal',
+          'eggs-spinach',
+          'oatmeal',
+          'cheese-toast',
+          'cheese-toast',
+          'egg-toast',
+        ],
+        lunch: [
+          'rice-beans',
+          null,
+          'rice-beans',
+          'pasta-salad',
+          'grilled-cheese',
+          'bean-soup',
+          null,
+        ],
+        dinner: [
+          'saffron-rice',
+          'beans-rice',
+          'pasta-pomodoro',
+          'spinach-pasta',
+          'chili',
+          'fried-rice',
+          'frittata',
+        ],
+        snack: [
+          'cheese-crackers',
+          'cheese-crackers',
+          'roasted-beans',
+          'roasted-beans',
+          'roasted-beans',
+          'roasted-beans',
+          'roasted-beans',
+        ],
+      },
+      44.7891975308642,
+    ],
+  ] as const)(
+    'plans the %s exactly as before goals existed',
+    (_, members, budgetCents, selection, score) => {
+      const result = planWeek({ ...baseInput, budgetCents, members: [...members] });
+      expect(result.selection).toEqual(selection);
+      expect(result.evaluation.score).toBeCloseTo(score, 9);
+    },
+  );
+
   it('plans for calories only and reports no macro targets', () => {
     const ev = planWeek(input(couple)).evaluation;
     expect(ev.macroError).toBeNull();
@@ -210,10 +310,30 @@ describe('planWeek: the macro weight steers recipe choice', () => {
   });
 
   it('never trades the budget for macros', () => {
-    // Find the cheapest plan's cost, then ask for macros on exactly that budget.
-    const cheap = planWeek(input([cutter], { budgetCents: 100_000 }));
-    const tight = planWeek(input([cutter], { budgetCents: cheap.evaluation.costCents }));
+    // A budget below what the protein-rich plan costs, but above the cheapest plan.
+    const rich = on.evaluation.costCents;
+    const cheapest = planWeek(
+      input([cutter], { options: { weights: { macroPerPct: 0, spendPerPct: 50 } } }),
+    ).evaluation.costCents;
+    expect(cheapest).toBeLessThan(rich);
+    const budgetCents = Math.floor((cheapest + rich) / 2);
+    const tight = planWeek(input([cutter], { budgetCents }));
     expect(tight.evaluation.withinBudget).toBe(true);
+    expect(tight.evaluation.costCents).toBeLessThanOrEqual(budgetCents);
+  });
+
+  it('caps each macro miss, so a tiny target cannot swamp the score', () => {
+    const tiny: HouseholdMember = {
+      ...cutter,
+      goal: { goal: 'cutting', overrides: { fatG: 1, carbsG: 1 } },
+    };
+    const ev = planWeek(input([tiny])).evaluation;
+    // Two macros miss by far more than 100%, but each counts as 100% at most.
+    expect(ev.macroError!).toBeLessThanOrEqual(1);
+    // And the budget still holds when it's tight.
+    const budgetCents = Math.floor(ev.costCents * 0.9);
+    const tight = planWeek(input([tiny], { budgetCents }));
+    expect(tight.evaluation.costCents).toBeLessThanOrEqual(budgetCents);
   });
 });
 
@@ -228,6 +348,29 @@ describe('planWeek: protein warning', () => {
     const lowProtein = recipes.filter((r) => !isProteinRich(r));
     const result = planWeek(input(couple, { recipes: lowProtein }));
     expect(result.warnings.some((w) => /protein/.test(w))).toBe(false);
+  });
+});
+
+describe('planWeek: targets that do not add up', () => {
+  it('warns when hand-set macros disagree with the calorie target', () => {
+    const result = planWeek(
+      input([
+        {
+          name: 'Ana',
+          dailyCalories: 2000,
+          restrictions: [],
+          goal: { goal: 'maintenance', overrides: { proteinG: 300, carbsG: 300, fatG: 100 } },
+        },
+      ]),
+    );
+    expect(result.warnings).toContain(
+      "Ana's protein, carbs and fat add up to 3,300 calories, but their calorie target is 2,000.",
+    );
+  });
+
+  it('stays quiet when they agree', () => {
+    const result = planWeek(input([cutter]));
+    expect(result.warnings.some((w) => /add up to/.test(w))).toBe(false);
   });
 });
 

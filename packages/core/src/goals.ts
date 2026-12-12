@@ -47,6 +47,11 @@ export const GOAL_PRESETS: Record<Goal, GoalPreset> = {
 /** Sensible bounds for an optional body weight, in pounds. */
 export const BODY_WEIGHT_LB = { min: 50, max: 700 } as const;
 
+/** Calories in the given grams of protein, carbs and fat. */
+export function macroCalories(t: Pick<DailyTargets, 'proteinG' | 'carbsG' | 'fatG'>): number {
+  return t.proteinG * KCAL_PER_G.protein + t.carbsG * KCAL_PER_G.carbs + t.fatG * KCAL_PER_G.fat;
+}
+
 /** Daily targets for one person. */
 export interface DailyTargets {
   calories: number;
@@ -73,13 +78,18 @@ export interface MemberGoal {
  * 3. Carbs and fat share the calories protein leaves, in the goal's carbs-to-fat ratio. If
  *    one of them is overridden, the other takes what's left. Nothing goes below zero.
  *
- * Grams are rounded to whole numbers, calories to the nearest 10.
+ * Grams are rounded to whole numbers; adjusted calories to the nearest 10.
  */
 export function dailyTargets(maintenanceCalories: number, memberGoal: MemberGoal): DailyTargets {
   const preset = GOAL_PRESETS[memberGoal.goal];
   const o = memberGoal.overrides ?? {};
 
-  const calories = o.calories ?? Math.round((maintenanceCalories * preset.calorieFactor) / 10) * 10;
+  // Adjusted targets are rounded to the nearest 10; maintenance keeps what was entered.
+  const calories =
+    o.calories ??
+    (preset.calorieFactor === 1
+      ? maintenanceCalories
+      : Math.round((maintenanceCalories * preset.calorieFactor) / 10) * 10);
 
   const proteinG =
     o.proteinG ??
