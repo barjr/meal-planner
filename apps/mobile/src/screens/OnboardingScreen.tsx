@@ -566,7 +566,10 @@ function PantryStep({ draft, edit }: StepProps) {
             <Ionicons name="checkmark-circle" size={24} color={colors.primary} />
           </FadeIn>
         ) : (
-          <View style={{ width: 96 }}>
+          // Grows with its label (a fixed width wrapped "Connect" onto two lines) and
+          // never shrinks, so the text beside it wraps instead. The minimum width keeps
+          // it from jumping narrower while the spinner shows.
+          <View style={styles.connect}>
             <Button label="Connect" variant="secondary" onPress={connect} busy={busy} />
           </View>
         )}
@@ -882,6 +885,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: colors.text,
   },
+  connect: { flexShrink: 0, minWidth: 96 },
   storeRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md + 2 },
   storeOn: { borderColor: colors.primary, borderWidth: 2, padding: space.md + 1 },
   iconTile: {
