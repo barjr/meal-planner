@@ -179,6 +179,7 @@ describe('StorePlanner', () => {
       const have = linesOf(plan).find((l) => !l.isStaple && (l.lineTotalCents ?? 0) > 0)!;
       const ev = await planner.evaluate({ ...household, onHand: [have.productId] }, selection);
       expect(ev.plan.costCents).toBe(plan.costCents - have.lineTotalCents!);
+      expect(ev.plan.budgetLeftCents).toBe(plan.budgetLeftCents + have.lineTotalCents!);
       expect(ev.plan.shoppingList.totalCents).toBe(
         plan.shoppingList.totalCents - have.lineTotalCents!,
       );
