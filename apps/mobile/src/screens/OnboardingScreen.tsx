@@ -68,8 +68,8 @@ export function OnboardingScreen() {
       ui: <StoreStep {...stepProps} />,
     },
     pantry: {
-      title: 'What do you already have?',
-      body: "Staples you own won't be added to your list or your budget.",
+      title: "Skip what's in your pantry",
+      body: "Tap the spices and oils you already have, and we'll leave them off your shopping list.",
       ui: <PantryStep {...stepProps} />,
     },
     ready: {
