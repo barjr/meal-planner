@@ -159,15 +159,7 @@ export function userRecipesRouter(deps: UserRecipeDeps): express.Router {
         });
       }
       let n: Nutrition;
-      if (!body.nutrition) {
-        const est = await estimate(built, body.servings);
-        if (est.perServing.calories <= 0) {
-          return res
-            .status(422)
-            .json({ error: 'We couldn’t estimate calories for this recipe. Enter them by hand.' });
-        }
-        n = est.perServing;
-      } else {
+      if (body.nutrition) {
         const given = body.nutrition;
         const missingMacros = [given.proteinG, given.carbsG, given.fatG].some(
           (v) => v === undefined,
@@ -184,6 +176,14 @@ export function userRecipesRouter(deps: UserRecipeDeps): express.Router {
           carbsG: given.carbsG ?? est?.perServing.carbsG ?? 0,
           fatG: given.fatG ?? est?.perServing.fatG ?? 0,
         };
+      } else {
+        const est = await estimate(built, body.servings);
+        if (est.perServing.calories <= 0) {
+          return res
+            .status(422)
+            .json({ error: 'We couldn’t estimate calories for this recipe. Enter them by hand.' });
+        }
+        n = est.perServing;
       }
       const id = await deps.store.create({
         name: body.name,

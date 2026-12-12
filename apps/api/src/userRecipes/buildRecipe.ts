@@ -85,21 +85,15 @@ export async function buildIngredients(
       matches.push({ line, parsed, product: null, quantity: null, skipped: true });
       continue;
     }
-    if (!parsed.name) {
-      // Couldn't tell what to buy; say so rather than quietly leaving it out.
-      matches.push({ line, parsed, product: null, quantity: null, skipped: false });
-      unpriced.push(line);
-      continue;
-    }
-    const want = toMatchable(parsed);
-    let product: Product | null = matchProduct(parsed.name, deps.priced);
-    if (!product) {
-      const found = await deps.finder.find(want, deps.locationId);
+    let product: Product | null = parsed.name ? matchProduct(parsed.name, deps.priced) : null;
+    if (parsed.name && !product) {
+      const found = await deps.finder.find(toMatchable(parsed), deps.locationId);
       if (found) {
         product = found.product;
         newProducts.set(product.id, product);
       }
     }
+    // A line with no readable name, or with nothing at the store, is listed as unpriced.
     if (!product) {
       matches.push({ line, parsed, product: null, quantity: null, skipped: false });
       unpriced.push(line);

@@ -213,7 +213,6 @@ function readUnit(rest: string): { unit: string; rest: string } | null {
   const word = m[1]!;
   const unit = word === 'T' || word === 't' ? UNIT_ALIASES[word] : UNIT_ALIASES[word.toLowerCase()];
   if (!unit) return null;
-  // A lone "c", "t" or "l" must be followed by something, or it's part of a name.
   return { unit, rest: rest.slice(m[0].length) };
 }
 
