@@ -1,8 +1,8 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { Meal } from '../api/types';
 import { Chip } from '../components/Chip';
-import { Badge, Banner, Button, Card } from '../components/ui';
+import { Badge, Banner, Button, Card, EmptyState } from '../components/ui';
 import { useApp } from '../state/AppState';
 import {
   dayKey,
@@ -10,6 +10,7 @@ import {
   targetsFor,
   totalsFor,
   useFoodLog,
+  useToday,
   type Nutrition,
 } from '../state/foodLog';
 import { colors, fonts, radius, space, text } from '../theme';
@@ -33,9 +34,12 @@ export function dayTitle(date: Date): string {
   return date.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
 }
 
-/** A whole number or blank, from a quick-add field. Null when it isn't one. */
-function parseGrams(raw: string): number | null {
-  const t = raw.trim();
+/**
+ * An amount from a quick-add field: blank is 0, "7.5" and "7,5" are 7.5. Null when it
+ * isn't a plain non-negative number.
+ */
+export function parseAmount(raw: string): number | null {
+  const t = raw.trim().replace(',', '.');
   if (!t) return 0;
   return /^\d+(\.\d+)?$/.test(t) ? Number(t) : null;
 }
@@ -50,11 +54,11 @@ export function quickAddErrors(f: {
 }): string[] {
   const errors: string[] = [];
   if (!f.name.trim()) errors.push('Name what you ate.');
-  const cal = parseGrams(f.calories);
+  const cal = parseAmount(f.calories);
   if (!f.calories.trim() || cal === null || cal > 5000)
     errors.push('Enter calories from 0 to 5,000.');
   for (const [key, label] of MACROS) {
-    const g = parseGrams(f[key]);
+    const g = parseAmount(f[key]);
     if (g === null || g > 1000) errors.push(`${label} must be 0 to 1,000 g, or left blank.`);
   }
   return errors;
@@ -77,6 +81,7 @@ function IntakeRow({
   who: string;
 }) {
   const pct = target ? Math.round((eaten / target) * 100) : 0;
+  const over = target && pct > 110 ? eaten - target : 0;
   return (
     <View style={styles.intakeRow}>
       <Text style={styles.intakeLabel}>{label}</Text>
@@ -101,6 +106,7 @@ function IntakeRow({
       <Text style={styles.intakeValue}>
         {round(eaten)}
         {target ? ` of ${round(target)}` : ''} {unit}
+        {over ? ` · ${round(over)} over` : ''}
       </Text>
     </View>
   );
@@ -114,20 +120,24 @@ export function TodayScreen() {
   const { state, api } = useApp();
   const { entries, add, remove } = useFoodLog();
   const members = state.profile.members;
-  const [who, setWho] = useState(0);
+  // Tracked by name, so removing someone else doesn't move the selection.
+  const [whoName, setWhoName] = useState<string | null>(null);
   const [form, setForm] = useState({ name: '', calories: '', proteinG: '', carbsG: '', fatG: '' });
   const [showErrors, setShowErrors] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // A double tap shouldn't log a meal twice: ignore repeats of one meal for a moment.
+  const lastLog = useRef<{ key: string; at: number } | null>(null);
 
-  const now = new Date();
+  const now = useToday();
   const date = dayKey(now);
-  const member = members[Math.min(who, members.length - 1)];
+  const member = members.find((m) => m.name === whoName) ?? members[0];
   if (!member) {
     return (
-      <View style={styles.page}>
-        <Text style={text.muted}>Add someone on the Household tab to start a log.</Text>
-      </View>
+      <EmptyState
+        title="No one to log for yet"
+        body="Add someone on the Household tab to start a log."
+      />
     );
   }
 
@@ -143,6 +153,10 @@ export function TodayScreen() {
   const errors = quickAddErrors(form);
 
   async function logMeal(meal: Meal) {
+    const key = `${member!.name}:${meal.meal}:${meal.recipeId}`;
+    const t = Date.now();
+    if (lastLog.current?.key === key && t - lastLog.current.at < 1000) return;
+    lastLog.current = { key, at: t };
     const servings = meal.meal === 'snack' ? snacksPerDay : 1;
     setError(null);
     let nutrition: Nutrition | undefined = meal.nutritionPerServing;
@@ -159,7 +173,8 @@ export function TodayScreen() {
       }
     }
     add({
-      date,
+      // The day it's logged, not the day the screen last drew.
+      date: dayKey(new Date()),
       member: member!.name,
       name: meal.name,
       servings,
@@ -175,15 +190,15 @@ export function TodayScreen() {
       return;
     }
     add({
-      date,
+      date: dayKey(new Date()),
       member: member!.name,
       name: form.name.trim(),
       servings: 1,
       nutrition: {
-        calories: parseGrams(form.calories)!,
-        proteinG: parseGrams(form.proteinG)!,
-        carbsG: parseGrams(form.carbsG)!,
-        fatG: parseGrams(form.fatG)!,
+        calories: parseAmount(form.calories)!,
+        proteinG: parseAmount(form.proteinG)!,
+        carbsG: parseAmount(form.carbsG)!,
+        fatG: parseAmount(form.fatG)!,
       },
     });
     setForm({ name: '', calories: '', proteinG: '', carbsG: '', fatG: '' });
@@ -199,13 +214,16 @@ export function TodayScreen() {
       <Text style={text.overline}>{dayTitle(now)}</Text>
       {members.length > 1 && (
         <View accessibilityRole="radiogroup" accessibilityLabel="Whose log" style={styles.chips}>
-          {members.map((m, i) => (
+          {members.map((m) => (
             <Chip
               key={m.name}
               role="radio"
               label={m.name}
               selected={m === member}
-              onPress={() => setWho(i)}
+              onPress={() => {
+                setWhoName(m.name);
+                setError(null);
+              }}
             />
           ))}
         </View>
@@ -266,7 +284,7 @@ export function TodayScreen() {
                   onPress={() => void logMeal(meal)}
                   style={({ pressed }) => [styles.logButton, pressed && { opacity: 0.7 }]}
                 >
-                  <Text style={styles.logButtonText}>{already ? 'Again' : 'I ate this'}</Text>
+                  <Text style={styles.logButtonText}>{already ? 'Log again' : 'I ate this'}</Text>
                 </Pressable>
               </View>
             );
@@ -331,7 +349,7 @@ export function TodayScreen() {
               </View>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={`Remove ${e.name}`}
+                accessibilityLabel={`Remove ${e.name}, logged ${new Date(e.loggedAt).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`}
                 onPress={() => remove(e.id)}
                 hitSlop={8}
                 style={styles.removeButton}

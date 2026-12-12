@@ -2,13 +2,15 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { Text } from 'react-native';
 import type { PlanResponse } from '../src/api/types';
-import { dayTitle, quickAddErrors, TodayScreen } from '../src/screens/TodayScreen';
+import { dayTitle, parseAmount, quickAddErrors, TodayScreen } from '../src/screens/TodayScreen';
 import { AppStateProvider, EMPTY_PROFILE } from '../src/state/AppState';
 import {
   dayKey,
   entriesFor,
   FoodLogProvider,
+  isEntry,
   LOG_STORAGE_KEY,
+  msUntilMidnight,
   pruned,
   targetsFor,
   totalsFor,
@@ -85,6 +87,26 @@ describe('food log helpers', () => {
     ]);
   });
 
+  it('reads amounts with a decimal point or comma', () => {
+    expect(parseAmount('7,5')).toBe(7.5);
+    expect(parseAmount(' 12 ')).toBe(12);
+    expect(parseAmount('')).toBe(0);
+    expect(parseAmount('abc')).toBeNull();
+  });
+
+  it('rejects stored entries that would break totals', () => {
+    expect(isEntry(entry({}))).toBe(true);
+    expect(isEntry(entry({ servings: 0 }))).toBe(false);
+    expect(isEntry(entry({ date: '12/16/2026' }))).toBe(false);
+    expect(isEntry(entry({ nutrition: n(-5) }))).toBe(false);
+    expect(isEntry(entry({ nutrition: n(Number.NaN) }))).toBe(false);
+    expect(isEntry(entry({ meal: 'brunch' as never }))).toBe(false);
+  });
+
+  it('counts the time to midnight', () => {
+    expect(msUntilMidnight(new Date(2026, 11, 16, 23, 0))).toBe(60 * 60 * 1000);
+  });
+
   it('titles the day', () => {
     expect(dayTitle(WEDNESDAY)).toBe('Wednesday, Dec 16');
   });
@@ -137,6 +159,41 @@ describe('FoodLogProvider', () => {
     await waitFor(async () =>
       expect(JSON.parse((await AsyncStorage.getItem(LOG_STORAGE_KEY))!)[0].name).toBe('Egg'),
     );
+  });
+
+  it('never writes over the saved log when reading it fails', async () => {
+    await AsyncStorage.setItem(LOG_STORAGE_KEY, JSON.stringify([entry({ name: 'Kept' })]));
+    jest.spyOn(AsyncStorage, 'getItem').mockRejectedValueOnce(new Error('disk busy'));
+    const setItem = jest.spyOn(AsyncStorage, 'setItem');
+    setItem.mockClear();
+    await render(
+      <FoodLogProvider>
+        <Probe />
+      </FoodLogProvider>,
+    );
+    await waitFor(() => expect(screen.getByTestId('probe').props.children).toBe(''));
+    await act(async () => fireEvent.press(screen.getByTestId('probe')));
+    expect(setItem).not.toHaveBeenCalledWith(LOG_STORAGE_KEY, expect.anything());
+    expect(JSON.parse((await AsyncStorage.getItem(LOG_STORAGE_KEY))!)[0].name).toBe('Kept');
+  });
+
+  it('keeps an entry added while the saved log is still loading', async () => {
+    await AsyncStorage.setItem(LOG_STORAGE_KEY, JSON.stringify([entry({ name: 'Kept' })]));
+    let release: () => void = () => {};
+    const real = AsyncStorage.getItem;
+    jest
+      .spyOn(AsyncStorage, 'getItem')
+      .mockImplementationOnce(
+        (key: string) => new Promise((resolve) => (release = () => resolve(real(key)))) as never,
+      );
+    await render(
+      <FoodLogProvider>
+        <Probe />
+      </FoodLogProvider>,
+    );
+    await act(async () => fireEvent.press(screen.getByTestId('probe')));
+    await act(async () => release());
+    await waitFor(() => expect(screen.getByTestId('probe').props.children).toBe('Kept,Egg'));
   });
 
   it('starts empty when storage is corrupt', async () => {
@@ -256,9 +313,54 @@ describe('TodayScreen', () => {
     expect(screen.getByText('Nothing logged yet.')).toBeTruthy();
   });
 
+  it('ignores a double tap on I ate this', async () => {
+    await renderToday();
+    const button = screen.getByRole('button', { name: 'Log Dinner 2 for Sam' });
+    await fireEvent.press(button);
+    await fireEvent.press(screen.getByRole('button', { name: 'Log another Dinner 2 for Sam' }));
+    expect(screen.getByLabelText("Sam's calories today: 500 of 1,600 cal")).toBeTruthy();
+  });
+
+  it('marks a leftover lunch and its dinner as logged separately', async () => {
+    // Thursday (day 3): lunch is leftovers of Wednesday's dinner, the same recipe.
+    jest.setSystemTime(new Date(2026, 11, 17, 12));
+    const plan = planWithNutrition();
+    plan.plan.meals = plan.plan.meals.map((m) =>
+      m.day === 3 && m.meal === 'dinner' ? { ...m, recipeId: 'dinner-2', name: 'Dinner 2' } : m,
+    );
+    await renderToday({ plan });
+    const [lunch] = screen.getAllByRole('button', { name: 'Log Dinner 2 for Sam' });
+    await fireEvent.press(lunch!);
+    expect(screen.getAllByText('Logged')).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: 'Log Dinner 2 for Sam' })).toHaveLength(1);
+  });
+
+  it('hides the snack for someone who eats none', async () => {
+    const plan = planWithNutrition();
+    plan.plan.members = [{ name: 'Sam', snacksPerDay: 0, plannedCalories: 1, targetCalories: 1 }];
+    await renderToday({ plan });
+    expect(screen.queryByRole('button', { name: /Apple with peanut butter/ })).toBeNull();
+  });
+
+  it('says how far over a target the day is', async () => {
+    await renderToday({ entries: [entry({ nutrition: n(1900, 10, 10, 10) })] });
+    expect(screen.getByText(/1,900 of 1,600 cal · 300 over/)).toBeTruthy();
+  });
+
+  it('moves on to the new day at midnight', async () => {
+    jest.setSystemTime(new Date(2026, 11, 16, 23, 59, 30));
+    await renderToday({ entries: [entry({ name: 'Late snack' })] });
+    expect(screen.getByText('Late snack')).toBeTruthy();
+    await act(async () => {
+      jest.advanceTimersByTime(2 * 60 * 1000);
+    });
+    expect(screen.getByText('Thursday, Dec 17')).toBeTruthy();
+    expect(screen.getByText('Nothing logged yet.')).toBeTruthy();
+  });
+
   it('removes an entry', async () => {
     await renderToday({ entries: [entry({ name: 'Toast' })] });
-    await fireEvent.press(screen.getByRole('button', { name: 'Remove Toast' }));
+    await fireEvent.press(screen.getByRole('button', { name: /^Remove Toast, logged / }));
     expect(screen.getByText('Nothing logged yet.')).toBeTruthy();
     expect(screen.getByLabelText("Sam's calories today: 0 of 1,600 cal")).toBeTruthy();
   });

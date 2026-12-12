@@ -6,10 +6,12 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
-import type { MealType } from '@meal-planner/core';
+import { MEAL_TYPES, type MealType } from '@meal-planner/core';
+import { AppState as RNAppState } from 'react-native';
 import type { Member } from '../api/types';
 
 /**
@@ -96,22 +98,51 @@ export function targetsFor(member: Member): DailyTargets | { calories: number } 
     : { calories: member.dailyCalories };
 }
 
+const amount = (v: unknown) => typeof v === 'number' && Number.isFinite(v) && v >= 0;
+
 /** Whether a stored value looks like a log entry, so a bad save can't crash the app. */
-function isEntry(e: unknown): e is LogEntry {
+export function isEntry(e: unknown): e is LogEntry {
   const x = e as LogEntry;
   return (
     !!x &&
     typeof x.id === 'string' &&
     typeof x.date === 'string' &&
+    /^\d{4}-\d{2}-\d{2}$/.test(x.date) &&
     typeof x.member === 'string' &&
     typeof x.name === 'string' &&
-    typeof x.servings === 'number' &&
+    amount(x.servings) &&
+    x.servings > 0 &&
     typeof x.loggedAt === 'string' &&
+    (x.meal === undefined || (MEAL_TYPES as readonly string[]).includes(x.meal)) &&
+    (x.recipeId === undefined || typeof x.recipeId === 'string') &&
     !!x.nutrition &&
-    (['calories', 'proteinG', 'carbsG', 'fatG'] as const).every(
-      (k) => typeof x.nutrition[k] === 'number',
-    )
+    (['calories', 'proteinG', 'carbsG', 'fatG'] as const).every((k) => amount(x.nutrition[k]))
   );
+}
+
+/** Milliseconds from `now` until the next local midnight. */
+export function msUntilMidnight(now: Date): number {
+  const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  return next.getTime() - now.getTime();
+}
+
+/**
+ * Today's date, kept current: it moves on at midnight and when the app comes back to
+ * the foreground, so a screen left open doesn't log onto yesterday.
+ */
+export function useToday(): Date {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const timer = setTimeout(() => setNow(new Date()), msUntilMidnight(now) + 1000);
+    return () => clearTimeout(timer);
+  }, [now]);
+  useEffect(() => {
+    const sub = RNAppState.addEventListener('change', (s) => {
+      if (s === 'active') setNow(new Date());
+    });
+    return () => sub.remove();
+  }, []);
+  return now;
 }
 
 let counter = 0;
@@ -138,20 +169,31 @@ export function FoodLogProvider({
 }) {
   const [entries, setEntries] = useState<LogEntry[]>(initialEntries ?? []);
   const [loaded, setLoaded] = useState(initialEntries !== undefined);
+  // Only save once the stored log was read (or found unreadable as JSON). If reading
+  // failed outright, saving would write over history we never saw.
+  const canSave = useRef(initialEntries !== undefined);
 
   useEffect(() => {
     if (loaded) return;
     AsyncStorage.getItem(LOG_STORAGE_KEY)
       .then((raw) => {
-        const saved: unknown = raw ? JSON.parse(raw) : [];
-        setEntries(pruned(Array.isArray(saved) ? saved.filter(isEntry) : []));
+        let saved: unknown = [];
+        try {
+          saved = raw ? JSON.parse(raw) : [];
+        } catch {
+          // Corrupt JSON can't be recovered; start afresh.
+        }
+        canSave.current = true;
+        const stored = pruned(Array.isArray(saved) ? saved.filter(isEntry) : []);
+        // Keep anything added while the read was in flight.
+        setEntries((current) => [...stored, ...current]);
       })
       .catch(() => {})
       .finally(() => setLoaded(true));
   }, [loaded]);
 
   useEffect(() => {
-    if (!loaded) return;
+    if (!loaded || !canSave.current) return;
     AsyncStorage.setItem(LOG_STORAGE_KEY, JSON.stringify(entries)).catch(() => {});
   }, [loaded, entries]);
 
