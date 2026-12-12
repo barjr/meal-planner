@@ -69,14 +69,71 @@
   mask-image: radial-gradient(ellipse 70% 60% at 50% 30%, #000 40%, transparent 100%);
 }
 
+/*
+ * Scroll reveal (see components/ui/reveal.tsx). Elements start visible ("static");
+ * once JavaScript runs they are "hidden" until scrolled into view, then "shown".
+ */
+[data-reveal] {
+  transition:
+    opacity 0.9s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.9s cubic-bezier(0.16, 1, 0.3, 1),
+    filter 0.9s cubic-bezier(0.16, 1, 0.3, 1);
+}
+[data-reveal='hidden'] {
+  opacity: 0;
+  filter: blur(6px);
+}
+[data-reveal='hidden'][data-variant='up'] {
+  transform: translateY(56px);
+}
+[data-reveal='hidden'][data-variant='left'] {
+  transform: translateX(-64px);
+}
+[data-reveal='hidden'][data-variant='right'] {
+  transform: translateX(64px);
+}
+[data-reveal='hidden'][data-variant='scale'] {
+  transform: translateY(32px) scale(0.92);
+}
+
+/* Hero phones fan apart and the stat cards drift as the hero scrolls away. */
+.phone-back {
+  transform: translateX(calc(var(--scroll, 0) * -70px)) rotate(calc(var(--scroll, 0) * -5deg));
+}
+.phone-front {
+  transform: translateX(calc(var(--scroll, 0) * 50px)) translateY(calc(var(--scroll, 0) * -40px))
+    rotate(calc(var(--scroll, 0) * 4deg));
+}
+.drift-up {
+  transform: translateY(calc(var(--scroll, 0) * -90px));
+}
+.drift-down {
+  transform: translateY(calc(var(--scroll, 0) * 60px));
+}
+
+/*
+ * "Reduce motion" (Windows: Settings > Accessibility > Visual effects > Animation
+ * effects off): keep the fades so the page still feels alive, but drop all movement.
+ */
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
   }
-  *,
-  *::before,
-  *::after {
-    animation: none !important;
-    transition: none !important;
+  [data-reveal] {
+    transform: none !important;
+    filter: none !important;
+    transition: opacity 0.6s ease-out;
+  }
+  .animate-fade-up {
+    animation-name: fade-in;
+  }
+  .animate-float {
+    animation: none;
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
   }
 }
