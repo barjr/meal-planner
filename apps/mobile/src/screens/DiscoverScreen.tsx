@@ -3,6 +3,7 @@ import type { DietTag } from '@meal-planner/core';
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import {
+  ActivityIndicator,
   FlatList,
   Image,
   Keyboard,
@@ -154,7 +155,9 @@ export function DiscoverScreen() {
               autoCorrect={false}
               style={styles.input}
             />
-            {query.length > 0 && (
+            {busy ? (
+              <ActivityIndicator color={colors.primary} accessibilityLabel="Searching" />
+            ) : query.length > 0 ? (
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Clear search"
@@ -163,7 +166,7 @@ export function DiscoverScreen() {
               >
                 <Ionicons name="close-circle" size={18} color={colors.subtle} />
               </Pressable>
-            )}
+            ) : null}
           </View>
           {diets.length > 0 && (
             <View style={styles.switchRow}>
@@ -177,12 +180,7 @@ export function DiscoverScreen() {
               />
             </View>
           )}
-          <Button
-            label="Search"
-            onPress={() => search()}
-            busy={busy}
-            disabled={query.trim().length < 2}
-          />
+          {/* The keyboard's Search key runs the search, as in the platform's own apps. */}
           {error && <Banner tone="danger">{error}</Banner>}
           {!results && <MyRecipes />}
           {!results && <TrendingRecipes />}
