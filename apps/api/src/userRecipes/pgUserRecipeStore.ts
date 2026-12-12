@@ -22,15 +22,19 @@ export function slugify(name: string): string {
  * the same Kroger item. Returns the id each product ended up under.
  */
 async function saveProducts(client: PoolClient, products: readonly Product[]) {
-  const idFor = new Map<string, string>();
+  const idFor = new Map<string, { id: string; scale: number }>();
   for (const p of products) {
     if (p.krogerProductId) {
-      const { rows } = await client.query<{ id: string }>(
-        'SELECT id FROM products WHERE kroger_product_id = $1',
+      const { rows } = await client.query<{ id: string; unit: string; package_size: number }>(
+        'SELECT id, unit, package_size FROM products WHERE kroger_product_id = $1',
         [p.krogerProductId],
       );
-      if (rows[0]) {
-        idFor.set(p.id, rows[0].id);
+      const existing = rows[0];
+      if (existing) {
+        // Same Kroger item, but our row may count it differently (8 onions, not 1.4 kg):
+        // carry the amount over as a share of the package.
+        const scale = existing.unit === p.unit ? 1 : Number(existing.package_size) / p.packageSize;
+        idFor.set(p.id, { id: existing.id, scale });
         continue;
       }
     }
@@ -50,7 +54,7 @@ async function saveProducts(client: PoolClient, products: readonly Product[]) {
         p.contains,
       ],
     );
-    idFor.set(p.id, p.id);
+    idFor.set(p.id, { id: p.id, scale: 1 });
   }
   return idFor;
 }
@@ -91,16 +95,18 @@ export class PgUserRecipeStore implements UserRecipeStore {
       // Two products can collapse into one existing product; merge them again.
       const merged = new Map<string, { quantity: number; display: string }>();
       for (const ing of r.ingredients) {
-        const productId = idFor.get(ing.productId) ?? ing.productId;
+        const target = idFor.get(ing.productId) ?? { id: ing.productId, scale: 1 };
+        const productId = target.id;
+        const quantity = Math.max(0.01, Math.round(ing.quantity * target.scale * 100) / 100);
         const prev = merged.get(productId);
         merged.set(
           productId,
           prev
             ? {
-                quantity: prev.quantity + ing.quantity,
+                quantity: prev.quantity + quantity,
                 display: `${prev.display}; ${ing.display}`.slice(0, 300),
               }
-            : { quantity: ing.quantity, display: ing.display },
+            : { quantity, display: ing.display },
         );
       }
       let position = 0;

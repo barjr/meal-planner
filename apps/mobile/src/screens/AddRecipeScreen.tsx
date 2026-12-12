@@ -73,7 +73,7 @@ export function AddRecipeScreen() {
       const draft = await api.importRecipe(url.trim());
       setName(draft.name);
       if (draft.servings) setServings(String(draft.servings));
-      if (draft.totalMinutes !== null) setPrepMinutes(String(draft.totalMinutes));
+      if (draft.totalMinutes !== null) setPrepMinutes(String(Math.min(draft.totalMinutes, 1440)));
       setIngredients(draft.ingredients.join('\n'));
       setLink({ url: draft.sourceUrl, siteName: draft.siteName });
       setPreview(null);

@@ -1,5 +1,5 @@
 import type { Product } from '@meal-planner/core';
-import { buildIngredients } from '../src/userRecipes/buildRecipe';
+import { buildIngredients, quantityFor } from '../src/userRecipes/buildRecipe';
 import {
   aisleHint,
   cleanName,
@@ -25,6 +25,7 @@ import {
 import {
   createSafeFetch,
   isPrivateAddress,
+  type RawResponse,
   publicOnlyLookup,
   validatePublicUrl,
 } from '../src/userRecipes/safeFetch';
@@ -70,6 +71,9 @@ describe('parseIngredientLine', () => {
     ['250 g greek yogurt', 250, 'g', 'greek yogurt'],
     ['a pinch of red pepper flakes', 1, 'pinch', 'red pepper flakes'],
     ['1 can coconut milk', 1, 'can', 'coconut milk'],
+    ['2 boneless, skinless chicken breasts', 2, '', 'chicken breasts'],
+    ['1 large, ripe avocado', 1, '', 'ripe avocado'],
+    ['1 pound boneless, skinless chicken thighs', 1, 'lb', 'chicken thighs'],
   ])('%s', (line, amount, unit, name) => {
     const p = parseIngredientLine(line);
     expect(p.amount).toBeCloseTo(amount);
@@ -242,7 +246,21 @@ describe('safe fetching of a pasted link', () => {
     ['not-an-ip', true],
     ['93.184.216.34', false],
     ['172.32.0.1', false],
+    ['192.0.0.8', true],
+    ['192.0.2.1', true],
+    ['198.51.100.7', true],
+    ['203.0.113.9', true],
+    // WordPress.com and VIP, home to many recipe blogs, are public.
+    ['192.0.78.9', false],
+    ['192.0.66.2', false],
     ['2606:4700::1111', false],
+    ['::7f00:1', true],
+    ['0:0:0:0:0:0:0:1', true],
+    ['::ffff:7f00:1', true],
+    ['fec0::1', true],
+    ['2002:a00:1::', true],
+    ['64:ff9b:1::1', true],
+    ['100::1', true],
   ])('%s private: %s', (address, expected) => {
     expect(isPrivateAddress(address)).toBe(expected);
   });
@@ -300,6 +318,62 @@ describe('safe fetching of a pasted link', () => {
         done();
       });
     });
+  });
+
+  const scripted = (responses: Record<string, RawResponse>) =>
+    jest.fn(async (url: URL) => {
+      const r = responses[url.toString()];
+      if (!r) throw new Error(`unexpected ${url}`);
+      return r;
+    });
+  const html = (body = '<html></html>'): RawResponse => ({ status: 200, type: 'text/html', body });
+  const redirect = (location: string): RawResponse => ({
+    status: 301,
+    location,
+    type: '',
+    body: '',
+  });
+
+  it('follows redirects and reports where the page came from', async () => {
+    const get = scripted({
+      'http://example.com/r': redirect('https://www.example.com/r'),
+      'https://www.example.com/r': redirect('/recipes/r'),
+      'https://www.example.com/recipes/r': html('<p>ok</p>'),
+    });
+    expect(await createSafeFetch({ get })('http://example.com/r')).toEqual({
+      html: '<p>ok</p>',
+      finalUrl: 'https://www.example.com/recipes/r',
+    });
+  });
+
+  it.each([
+    ['a private address', 'http://169.254.169.254/latest/meta-data', /private address/],
+    ['a non-standard port', 'https://example.com:8443/admin', /standard web ports/],
+    ['another scheme', 'file:///etc/passwd', /http and https/],
+  ])('refuses a redirect to %s', async (_what, location, message) => {
+    const get = scripted({ 'https://example.com/r': redirect(location) });
+    await expect(createSafeFetch({ get })('https://example.com/r')).rejects.toThrow(message);
+    expect(get).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives up on redirect loops, refusals and non-pages', async () => {
+    const loop = scripted({ 'https://example.com/a': redirect('/a') });
+    await expect(
+      createSafeFetch({ get: loop, maxRedirects: 2 })('https://example.com/a'),
+    ).rejects.toThrow(/too many times/);
+    expect(loop).toHaveBeenCalledTimes(3);
+    const blocked = scripted({
+      'https://example.com/a': { status: 403, type: 'text/html', body: '' },
+    });
+    await expect(createSafeFetch({ get: blocked })('https://example.com/a')).rejects.toThrow(
+      /didn’t let us read/,
+    );
+    const pdf = scripted({
+      'https://example.com/a': { status: 200, type: 'application/pdf', body: '' },
+    });
+    await expect(createSafeFetch({ get: pdf })('https://example.com/a')).rejects.toThrow(
+      /isn’t a web page/,
+    );
   });
 
   it('never connects when DNS points at the server itself', async () => {
@@ -416,6 +490,16 @@ describe('buildIngredients', () => {
     ),
   };
 
+  it('reports a line it cannot name instead of skipping it', async () => {
+    const built = await buildIngredients(['2 (optional)', '1 cup water'], {
+      priced,
+      finder,
+      locationId: 'L1',
+    });
+    expect(built.unpriced).toEqual(['2 (optional)']);
+    expect(built.matches.map((m) => m.skipped)).toEqual([false, true]);
+  });
+
   it('matches our products first, then searches Kroger, and reports the rest', async () => {
     const built = await buildIngredients(
       [
@@ -444,6 +528,32 @@ describe('buildIngredients', () => {
     expect(built.unpriced).toEqual(['1 tsp dragon fruit powder']);
     expect(built.matches.find((m) => m.line === '2 cups water')?.skipped).toBe(true);
     expect(finder.find).toHaveBeenCalledWith(expect.objectContaining({ name: 'tortillas' }), 'L1');
+  });
+});
+
+describe('quantityFor', () => {
+  const q = (line: string, p: Product) => quantityFor(parseIngredientLine(line), p);
+  const beans = product('beans', 'black beans', 425, 'g');
+  const cilantro = product('cilantro', 'cilantro', 1, 'each');
+  const onions = product('onion', 'yellow onion', 8, 'each');
+
+  it('buys one package per can, jar or bunch', () => {
+    expect(q('2 cans black beans', beans)).toBe(850);
+    expect(q('1 bunch cilantro', cilantro)).toBe(1);
+    expect(q('2 jars salsa', product('salsa', 'salsa', 1, 'each'))).toBe(2);
+  });
+
+  it('turns a measured amount of something sold by count into whole items', () => {
+    // No weight known for a bunch of cilantro: one bunch covers a few spoonfuls.
+    expect(q('3 tablespoons chopped cilantro', cilantro)).toBe(1);
+    // 2 cups of onion is about 480 g; at about 110 g an onion that's 5.
+    expect(q('2 cups diced onion', onions)).toBe(5);
+  });
+
+  it('otherwise converts as before', () => {
+    expect(q('2 onions', onions)).toBe(2);
+    expect(q('1 (15 oz) can black beans', beans)).toBeCloseTo(425.25);
+    expect(q('8 oz black beans', beans)).toBeCloseTo(226.8);
   });
 });
 

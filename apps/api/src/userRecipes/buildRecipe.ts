@@ -1,6 +1,14 @@
 import type { Product, RecipeIngredient } from '@meal-planner/core';
 import { matchProduct, quantityIn, type KrogerProductFinder } from '../discover/plannerRecipes';
-import { parseIngredientLine, toMatchable, type ParsedIngredient } from './ingredientLine';
+import {
+  estimateGrams,
+  gramsEach,
+  isMeasuredUnit,
+  PACKAGE_UNITS,
+  parseIngredientLine,
+  toMatchable,
+  type ParsedIngredient,
+} from './ingredientLine';
 
 /**
  * Turns a user's ingredient lines into planner ingredients: each line is read, then
@@ -11,6 +19,28 @@ import { parseIngredientLine, toMatchable, type ParsedIngredient } from './ingre
  */
 
 const SKIP = /^(water|ice|hot water|cold water|warm water|ice cubes|ice water|cooking spray)$/;
+
+/**
+ * How much of a product a parsed line uses, in the product's unit. Builds on the
+ * Discover converter but fixes the cases typed recipes hit most: "2 cans" of a product
+ * sold by weight is two packages, and "3 tbsp cilantro" of a product sold by the
+ * bunch is one bunch, not three.
+ */
+export function quantityFor(
+  parsed: ParsedIngredient,
+  product: Pick<Product, 'unit' | 'packageSize'>,
+): number {
+  const count = parsed.amount > 0 ? parsed.amount : 1;
+  if (PACKAGE_UNITS.has(parsed.unit)) {
+    return product.unit === 'each' ? Math.ceil(count) : count * product.packageSize;
+  }
+  if (product.unit === 'each' && isMeasuredUnit(parsed.unit)) {
+    const grams = estimateGrams(parsed);
+    const each = gramsEach(parsed.name);
+    return grams !== null && each !== null ? Math.max(1, Math.ceil(grams / each)) : 1;
+  }
+  return quantityIn(toMatchable(parsed), product);
+}
 
 export interface IngredientMatch {
   line: string;
@@ -51,8 +81,14 @@ export async function buildIngredients(
     const line = raw.trim();
     if (!line) continue;
     const parsed = parseIngredientLine(line);
-    if (!parsed.name || SKIP.test(parsed.name)) {
+    if (parsed.name && SKIP.test(parsed.name)) {
       matches.push({ line, parsed, product: null, quantity: null, skipped: true });
+      continue;
+    }
+    if (!parsed.name) {
+      // Couldn't tell what to buy; say so rather than quietly leaving it out.
+      matches.push({ line, parsed, product: null, quantity: null, skipped: false });
+      unpriced.push(line);
       continue;
     }
     const want = toMatchable(parsed);
@@ -69,7 +105,7 @@ export async function buildIngredients(
       unpriced.push(line);
       continue;
     }
-    const quantity = Math.max(0.01, Math.round(quantityIn(want, product) * 100) / 100);
+    const quantity = Math.max(0.01, Math.round(quantityFor(parsed, product) * 100) / 100);
     matches.push({
       line,
       parsed,

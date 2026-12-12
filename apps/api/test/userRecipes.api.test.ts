@@ -228,8 +228,56 @@ describeDb('User recipes API (integration)', () => {
       steps: ['Toss everything together.'],
       link: null,
       nutritionEstimated: false,
-      nutrition: { calories: 120, proteinG: 3, carbsG: 0, fatG: 0 },
+      // Calories and protein as given; the rest filled from the estimate.
+      nutrition: { calories: 120, proteinG: 3, carbsG: 2.1, fatG: 0.2 },
     });
+  });
+
+  it('reuses a product already saved for the same Kroger item, in its own unit', async () => {
+    // Our onions are counted (8 in a bag); a search found the same item sold by weight.
+    await pool.query("UPDATE products SET kroger_product_id = 'K-ONION' WHERE id = 'onion-yellow'");
+    const store = new PgUserRecipeStore(pool);
+    const id = await store.create({
+      name: 'Onion test',
+      mealType: 'dinner',
+      servings: 1,
+      servingSize: null,
+      nutrition: { calories: 100, proteinG: 0, carbsG: 0, fatG: 0 },
+      nutritionEstimated: false,
+      prepMinutes: 0,
+      steps: [],
+      ingredients: [
+        { productId: 'kroger:K-ONION', quantity: 340, display: '2 onions' },
+        { productId: 'garlic', quantity: 2, display: '2 cloves garlic' },
+      ],
+      unpricedIngredients: [],
+      link: null,
+      newProducts: [
+        {
+          id: 'kroger:K-ONION',
+          name: 'Yellow onions, 3 lb',
+          krogerProductId: 'K-ONION',
+          searchTerm: 'onion',
+          packageSize: 1361,
+          unit: 'g',
+          section: 'produce',
+          isStaple: false,
+          contains: [],
+        },
+      ],
+    });
+    const { rows } = await pool.query(
+      'SELECT product_id, quantity FROM recipe_ingredients WHERE recipe_id = $1 ORDER BY position',
+      [id],
+    );
+    // 340 g of a 1361 g bag is a quarter of the bag: 2 of its 8 onions.
+    expect(rows).toEqual([
+      { product_id: 'onion-yellow', quantity: 2 },
+      { product_id: 'garlic', quantity: 2 },
+    ]);
+    const { rowCount } = await pool.query("SELECT 1 FROM products WHERE id = 'kroger:K-ONION'");
+    expect(rowCount).toBe(0);
+    await store.remove(id);
   });
 
   it('refuses a recipe nothing in it can be bought for', async () => {

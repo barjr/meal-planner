@@ -217,19 +217,26 @@ function readUnit(rest: string): { unit: string; rest: string } | null {
   return { unit, rest: rest.slice(m[0].length) };
 }
 
-/** The plain ingredient name: no notes, parentheticals, alternatives or prep words. */
-export function cleanName(raw: string): string {
-  const s = raw
+/**
+ * The plain ingredient name: no notes, parentheticals, alternatives or prep words.
+ * The first part of the line with a real word wins, so "2 boneless, skinless chicken
+ * breasts" is "chicken breasts", not nothing. With `dropUnits`, unit words go too.
+ */
+export function cleanName(raw: string, dropUnits = false): string {
+  const parts = raw
     .toLowerCase()
     .replace(/\([^)]*\)/g, ' ')
     .replace(/\[[^\]]*\]/g, ' ')
-    .split(/,|;|\s+-\s+|\bor\b|\bfor\b|\bto taste\b/)[0]!
-    .replace(/[^a-z\s'-]/g, ' ');
-  const words = s
-    .split(/\s+/)
-    .map((w) => w.replace(/^[-']+|[-']+$/g, ''))
-    .filter((w) => w && !DESCRIPTORS.has(w));
-  return words.join(' ').trim();
+    .split(/,|;|\s+-\s+|\bor\b|\bfor\b|\bto taste\b/);
+  for (const part of parts) {
+    const words = part
+      .replace(/[^a-z\s'-]/g, ' ')
+      .split(/\s+/)
+      .map((w) => w.replace(/^[-']+|[-']+$/g, ''))
+      .filter((w) => w && !DESCRIPTORS.has(w) && !(dropUnits && w in UNIT_ALIASES));
+    if (words.length) return words.join(' ');
+  }
+  return '';
 }
 
 export function parseIngredientLine(line: string): ParsedIngredient {
@@ -274,7 +281,7 @@ export function parseIngredientLine(line: string): ParsedIngredient {
     }
   }
 
-  return { original, amount, unit, name: cleanName(rest) || cleanName(original) };
+  return { original, amount, unit, name: cleanName(rest) || cleanName(original, true) };
 }
 
 // ---------------------------------------------------------------------------------
@@ -326,6 +333,19 @@ const EACH_GRAMS: Array<[RegExp, number]> = [
   [/bun|roll|bagel|english muffin/, 75],
   [/scallion|green onion/, 15],
 ];
+
+/** Typical grams of one item with this name, if known. */
+export function gramsEach(name: string): number | null {
+  return EACH_GRAMS.find(([re]) => re.test(name))?.[1] ?? null;
+}
+
+/** Units that mean a whole package or bundle ("2 cans", "1 bunch"). */
+export const PACKAGE_UNITS = new Set([...CONTAINERS, 'bunch', 'head']);
+
+/** Units with a known weight or volume. */
+export function isMeasuredUnit(unit: string): boolean {
+  return unit in UNIT_ML || unit in UNIT_G;
+}
 
 const UNIT_ML: Record<string, number> = {
   ml: 1,

@@ -22,10 +22,32 @@ export interface FetchedPage {
 
 export type FetchPage = (url: string) => Promise<FetchedPage>;
 
+/**
+ * IPv6 ranges that aren't the public internet, or that wrap an IPv4 address (which
+ * could be a private one): IPv4-compatible and mapped, NAT64, 6to4 and Teredo.
+ */
+const PRIVATE_V6 = new net.BlockList();
+for (const [prefix, bits] of [
+  ['::', 96], // unspecified, loopback and IPv4-compatible
+  ['::ffff:0:0', 96], // IPv4-mapped
+  ['64:ff9b::', 96], // NAT64
+  ['64:ff9b:1::', 48], // local NAT64
+  ['100::', 64], // discard
+  ['2001::', 32], // Teredo
+  ['2001:db8::', 32], // documentation
+  ['2002::', 16], // 6to4
+  ['fc00::', 7], // unique local
+  ['fe80::', 10], // link-local
+  ['fec0::', 10], // old site-local
+  ['ff00::', 8], // multicast
+] as const) {
+  PRIVATE_V6.addSubnet(prefix, bits, 'ipv6');
+}
+
 /** True for loopback, private, link-local, carrier-NAT, multicast and other non-public addresses. */
 export function isPrivateAddress(address: string): boolean {
   if (net.isIPv4(address)) {
-    const [a, b] = address.split('.').map(Number) as [number, number, number, number];
+    const [a, b, c] = address.split('.').map(Number) as [number, number, number, number];
     return (
       a === 0 ||
       a === 10 ||
@@ -34,25 +56,14 @@ export function isPrivateAddress(address: string): boolean {
       (a === 169 && b === 254) ||
       (a === 172 && b >= 16 && b <= 31) ||
       (a === 192 && b === 168) ||
-      (a === 192 && b === 0) ||
+      (a === 192 && b === 0 && (c === 0 || c === 2)) ||
       (a === 198 && (b === 18 || b === 19)) ||
+      (a === 198 && b === 51 && c === 100) ||
+      (a === 203 && b === 0 && c === 113) ||
       a >= 224
     );
   }
-  if (net.isIPv6(address)) {
-    const v = address.toLowerCase();
-    const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(v);
-    if (mapped) return isPrivateAddress(mapped[1]!);
-    return (
-      v === '::' ||
-      v === '::1' ||
-      /^f[cd]/.test(v) || // unique local fc00::/7
-      /^fe[89ab]/.test(v) || // link-local fe80::/10
-      /^ff/.test(v) || // multicast
-      v.startsWith('64:ff9b:') || // NAT64 can reach IPv4 private space
-      v.startsWith('::ffff:') // other mapped forms
-    );
-  }
+  if (net.isIPv6(address)) return PRIVATE_V6.check(address, 'ipv6');
   return true;
 }
 
@@ -113,76 +124,89 @@ export function publicOnlyLookup(lookup: LookupFn = dns.lookup): LookupFn {
   return guarded as unknown as LookupFn;
 }
 
+/** One HTTP response, without following redirects. */
+export interface RawResponse {
+  status: number;
+  location?: string;
+  type: string;
+  body: string;
+}
+
 export interface SafeFetchOptions {
+  /** Limit for each request, start to finish. */
   timeoutMs?: number;
   maxBytes?: number;
   maxRedirects?: number;
   lookup?: LookupFn;
+  /** The single-request transport; replaceable in tests. */
+  get?: (url: URL, opts: Required<Omit<SafeFetchOptions, 'get'>>) => Promise<RawResponse>;
 }
 
-function getOnce(url: URL, opts: Required<SafeFetchOptions>) {
-  return new Promise<{ status: number; location?: string; type: string; body: string }>(
-    (resolve, reject) => {
-      const client = url.protocol === 'https:' ? https : http;
-      const host = url.hostname.replace(/^\[|\]$/g, '');
-      const req = client.request(
-        url,
-        {
-          method: 'GET',
-          lookup: net.isIP(host) ? undefined : publicOnlyLookup(opts.lookup),
-          headers: {
-            // A plain, honest client name; no contact details.
-            'User-Agent': 'MealPlannerRecipeImport/1.0 (single page, user requested)',
-            Accept: 'text/html,application/xhtml+xml',
-            'Accept-Encoding': 'identity',
-          },
-          timeout: opts.timeoutMs,
+function getOnce(url: URL, opts: Required<Omit<SafeFetchOptions, 'get'>>) {
+  return new Promise<RawResponse>((resolve, reject) => {
+    const client = url.protocol === 'https:' ? https : http;
+    const host = url.hostname.replace(/^\[|\]$/g, '');
+    const req = client.request(
+      url,
+      {
+        method: 'GET',
+        lookup: net.isIP(host) ? undefined : publicOnlyLookup(opts.lookup),
+        headers: {
+          // A plain, honest client name; no contact details.
+          'User-Agent': 'MealPlannerRecipeImport/1.0 (single page, user requested)',
+          Accept: 'text/html,application/xhtml+xml',
+          'Accept-Encoding': 'identity',
         },
-        (res) => {
-          const status = res.statusCode ?? 0;
-          const type = String(res.headers['content-type'] ?? '');
-          if (status >= 300 && status < 400) {
-            res.resume();
-            return resolve({ status, location: res.headers.location, type, body: '' });
+        timeout: opts.timeoutMs,
+      },
+      (res) => {
+        const status = res.statusCode ?? 0;
+        const type = String(res.headers['content-type'] ?? '');
+        res.on('close', () => clearTimeout(deadline));
+        if (status >= 300 && status < 400) {
+          res.resume();
+          return resolve({ status, location: res.headers.location, type, body: '' });
+        }
+        const chunks: Buffer[] = [];
+        let size = 0;
+        res.on('data', (c: Buffer) => {
+          size += c.length;
+          if (size > opts.maxBytes) {
+            req.destroy(new RecipeImportError('That page is too large to import.'));
+            return;
           }
-          const chunks: Buffer[] = [];
-          let size = 0;
-          res.on('data', (c: Buffer) => {
-            size += c.length;
-            if (size > opts.maxBytes) {
-              req.destroy(new RecipeImportError('That page is too large to import.'));
-              return;
-            }
-            chunks.push(c);
-          });
-          res.on('end', () =>
-            resolve({ status, type, body: Buffer.concat(chunks).toString('utf8') }),
-          );
-          res.on('error', reject);
-        },
-      );
-      req.on('timeout', () =>
-        req.destroy(new RecipeImportError('That site took too long to answer.')),
-      );
-      req.on('error', reject);
-      req.end();
-    },
-  );
+          chunks.push(c);
+        });
+        res.on('end', () =>
+          resolve({ status, type, body: Buffer.concat(chunks).toString('utf8') }),
+        );
+        res.on('error', reject);
+      },
+    );
+    // `timeout` above only catches a silent socket; this caps a slow trickle too.
+    const tooSlow = () => req.destroy(new RecipeImportError('That site took too long to answer.'));
+    const deadline = setTimeout(tooSlow, opts.timeoutMs);
+    req.on('timeout', tooSlow);
+    req.on('close', () => clearTimeout(deadline));
+    req.on('error', reject);
+    req.end();
+  });
 }
 
 export function createSafeFetch(options: SafeFetchOptions = {}): FetchPage {
-  const opts: Required<SafeFetchOptions> = {
+  const opts: Required<Omit<SafeFetchOptions, 'get'>> = {
     timeoutMs: options.timeoutMs ?? 8000,
     maxBytes: options.maxBytes ?? 3 * 1024 * 1024,
     maxRedirects: options.maxRedirects ?? 4,
     lookup: options.lookup ?? dns.lookup,
   };
+  const get = options.get ?? getOnce;
   return async (raw) => {
     let url = validatePublicUrl(raw);
     for (let hop = 0; hop <= opts.maxRedirects; hop++) {
       let res;
       try {
-        res = await getOnce(url, opts);
+        res = await get(url, opts);
       } catch (err) {
         if (err instanceof RecipeImportError) throw err;
         throw new RecipeImportError('We couldn’t reach that site. Check the link and try again.');

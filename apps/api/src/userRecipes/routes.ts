@@ -1,4 +1,4 @@
-import { MEAL_TYPES, type Product } from '@meal-planner/core';
+import { MEAL_TYPES, type Nutrition, type Product } from '@meal-planner/core';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { z } from 'zod';
 import { KrogerProductFinder } from '../discover/plannerRecipes';
@@ -52,9 +52,10 @@ const previewBody = z.object({ locationId, servings, ingredients: ingredientLine
 
 const nutrition = z.object({
   calories: z.number().int().min(1).max(3000),
-  proteinG: z.number().min(0).max(500).default(0),
-  carbsG: z.number().min(0).max(1000).default(0),
-  fatG: z.number().min(0).max(500).default(0),
+  // Macros left out are filled from the estimate when there is one, else 0.
+  proteinG: z.number().min(0).max(500).optional(),
+  carbsG: z.number().min(0).max(1000).optional(),
+  fatG: z.number().min(0).max(500).optional(),
 });
 
 const createBody = z.object({
@@ -157,8 +158,8 @@ export function userRecipesRouter(deps: UserRecipeDeps): express.Router {
             'None of these ingredients matched a product at your store, so it can’t be priced.',
         });
       }
-      let n = body.nutrition;
-      if (!n) {
+      let n: Nutrition;
+      if (!body.nutrition) {
         const est = await estimate(built, body.servings);
         if (est.perServing.calories <= 0) {
           return res
@@ -166,6 +167,23 @@ export function userRecipesRouter(deps: UserRecipeDeps): express.Router {
             .json({ error: 'We couldn’t estimate calories for this recipe. Enter them by hand.' });
         }
         n = est.perServing;
+      } else {
+        const given = body.nutrition;
+        const missingMacros = [given.proteinG, given.carbsG, given.fatG].some(
+          (v) => v === undefined,
+        );
+        const est = missingMacros
+          ? await estimate(built, body.servings).catch((err: unknown) => {
+              if (err instanceof NutritionUnavailableError) return null;
+              throw err;
+            })
+          : null;
+        n = {
+          calories: given.calories,
+          proteinG: given.proteinG ?? est?.perServing.proteinG ?? 0,
+          carbsG: given.carbsG ?? est?.perServing.carbsG ?? 0,
+          fatG: given.fatG ?? est?.perServing.fatG ?? 0,
+        };
       }
       const id = await deps.store.create({
         name: body.name,
