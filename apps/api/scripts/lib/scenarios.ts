@@ -2,7 +2,13 @@
  * Random households and budgets shared by the benchmark scripts, so every script
  * measures the same 300 weeks and results can be compared across scripts.
  */
-import { createRandom, type DietTag, type HouseholdMember } from '@meal-planner/core';
+import {
+  createRandom,
+  GOALS,
+  type DietTag,
+  type Goal,
+  type HouseholdMember,
+} from '@meal-planner/core';
 
 /** Seed for the household generator. Changing it changes every published number. */
 export const SCENARIO_SEED = 2026;
@@ -11,6 +17,8 @@ export const OWNED_STAPLES = ['salt', 'black-pepper', 'olive-oil'];
 
 export interface Scenario {
   members: HouseholdMember[];
+  /** Which members are children, by position in `members`. */
+  children: boolean[];
   budgetCents: number;
   /** Budget per 2,000-calorie person, in dollars, before rounding. */
   perPerson: number;
@@ -38,8 +46,10 @@ export function createScenarioGenerator(seed = SCENARIO_SEED): () => Scenario {
       [4, 17],
       [5, 8],
     ]);
+    const children: boolean[] = [];
     const members: HouseholdMember[] = Array.from({ length: size }, (_, i) => {
       const child = i >= 2 && random() < 0.6;
+      children.push(child);
       const restriction = pick<DietTag | null>([
         [null, 70],
         ['vegetarian', 10],
@@ -57,7 +67,7 @@ export function createScenarioGenerator(seed = SCENARIO_SEED): () => Scenario {
     });
     const equivalents = members.reduce((s, m) => s + m.dailyCalories, 0) / 2000;
     const perPerson = between(35, 85, 1);
-    return { members, perPerson, budgetCents: Math.round(perPerson * equivalents * 100) };
+    return { members, children, perPerson, budgetCents: Math.round(perPerson * equivalents * 100) };
   };
 }
 
@@ -68,3 +78,27 @@ export const quantile = (xs: number[], q: number) => {
   const sorted = [...xs].sort((a, b) => a - b);
   return sorted[Math.min(sorted.length - 1, Math.max(0, Math.ceil(q * sorted.length) - 1))]!;
 };
+
+/** Seed for assigning goals, kept apart from SCENARIO_SEED so the households don't change. */
+export const GOAL_SEED = 7;
+
+/**
+ * Give each person in a scenario a goal: adults are split evenly between maintenance,
+ * cutting and bulking, half of them with a body weight of 120–240 lb; children stay on
+ * maintenance. Uses its own random stream, so the households match the other scripts.
+ */
+export function createGoalAssigner(seed = GOAL_SEED): (s: Scenario) => Scenario {
+  const random = createRandom(seed);
+  return (s) => ({
+    ...s,
+    members: s.members.map((m, i) => {
+      const child = s.children[i]!;
+      const goal: Goal = child ? 'maintenance' : GOALS[Math.floor(random() * GOALS.length)]!;
+      const withWeight = !child && random() < 0.5;
+      return {
+        ...m,
+        goal: withWeight ? { goal, bodyWeightLb: 120 + 10 * Math.floor(random() * 13) } : { goal },
+      };
+    }),
+  });
+}

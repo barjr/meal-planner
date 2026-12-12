@@ -138,7 +138,9 @@ preferences. The planner builds a greedy first plan, then improves it with local
 search (single-meal swaps, block moves that consolidate a recipe, and leftover
 lunches) plus seeded perturbation restarts. Everyone eats exactly one serving of each
 meal, never a resized portion; each person also gets 0–3 whole snack servings a day,
-sized to their own calorie target. Details and
+sized to their own calorie target. A person can also pick a goal (maintenance,
+cutting or bulking) that sets their calorie and protein/carbs/fat targets, and the
+planner aims for those macros too. Details and
 trade-offs: [docs/planner.md](docs/planner.md).
 
 How a week gets planned, in order:
@@ -179,18 +181,20 @@ come in 16.0% under budget on average.
 
 Every number below comes from a script in this repo with fixed seeds, so anyone can
 re-run it and compare versions. The planner and savings scripts use the same 300 random
-households. Measured on commit `0175ee9` (snacks sized to each person's target).
+households. Measured on commit `0175ee9` (snacks sized to each person's target); the
+macro accuracy row was added with goals and macro targets.
 
-| What                                     | Result                                                                     | Reproduce                                 |
-| ---------------------------------------- | -------------------------------------------------------------------------- | ----------------------------------------- |
-| Plans within budget                      | **90.7%** (greedy alone 76.3%, random diet-safe week 33.0%)                | `pnpm measure:planner`                    |
-| Calorie accuracy                         | **91.4%** (greedy alone 87.4%, random week 70.0%)                          | `pnpm measure:planner`                    |
-| Perishable waste, share of spend         | **9.6%** (greedy alone 12.3%, random week 26.8%)                           | `pnpm measure:planner`, `measure:savings` |
-| Saving vs. buying recipe by recipe       | **50.5%**, $119 a week for the average household                           | `pnpm measure:savings`                    |
-| Error avoided by whole-package pricing   | Per-serving costing would understate the bill by **30.2%** ($32 a week)    | `pnpm measure:savings`                    |
-| Kroger requests saved by the price cache | **97.4%** fewer (1,446 to 38 over a simulated month of daily use)          | `BENCH_DATABASE_URL=… pnpm measure:api`   |
-| API latency, warm cache                  | Plan a week p50 149 ms / p95 498 ms; swap or re-price p50 8 ms / p95 10 ms | `BENCH_DATABASE_URL=… pnpm measure:api`   |
-| Tests and coverage                       | **633 tests**, 96.1% line coverage (planner and cost model 100%)           | `TEST_DATABASE_URL=… pnpm measure:tests`  |
+| What                                     | Result                                                                          | Reproduce                                 |
+| ---------------------------------------- | ------------------------------------------------------------------------------- | ----------------------------------------- |
+| Plans within budget                      | **90.7%** (greedy alone 76.3%, random diet-safe week 33.0%)                     | `pnpm measure:planner`                    |
+| Calorie accuracy                         | **91.4%** (greedy alone 87.4%, random week 70.0%)                               | `pnpm measure:planner`                    |
+| Macro accuracy, people with a goal       | **77.1%** (68.9% when the planner ignores macros); 90.0% of plans within budget | `pnpm measure:planner`                    |
+| Perishable waste, share of spend         | **9.6%** (greedy alone 12.3%, random week 26.8%)                                | `pnpm measure:planner`, `measure:savings` |
+| Saving vs. buying recipe by recipe       | **50.5%**, $119 a week for the average household                                | `pnpm measure:savings`                    |
+| Error avoided by whole-package pricing   | Per-serving costing would understate the bill by **30.2%** ($32 a week)         | `pnpm measure:savings`                    |
+| Kroger requests saved by the price cache | **97.4%** fewer (1,446 to 38 over a simulated month of daily use)               | `BENCH_DATABASE_URL=… pnpm measure:api`   |
+| API latency, warm cache                  | Plan a week p50 149 ms / p95 498 ms; swap or re-price p50 8 ms / p95 10 ms      | `BENCH_DATABASE_URL=… pnpm measure:api`   |
+| Tests and coverage                       | **633 tests**, 96.1% line coverage (planner and cost model 100%)                | `TEST_DATABASE_URL=… pnpm measure:tests`  |
 
 Full tables and method: [planner](docs/planner-results.md),
 [savings and price accuracy](docs/measurements/savings.md),

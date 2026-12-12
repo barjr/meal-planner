@@ -1,4 +1,5 @@
 import { suitsHousehold, type DietTag } from '../diet';
+import { BODY_WEIGHT_LB, dailyTargets, isGoal, macroCalories, type DailyTargets } from '../goals';
 import type { MealType, Recipe } from '../types';
 import { MEAL_TYPES } from '../types';
 import { evaluate, type PlanContext } from './evaluate';
@@ -27,6 +28,7 @@ export const DEFAULT_OPTIONS: PlannerOptions = {
   weights: {
     overBudgetPerDollar: 1000,
     caloriePerPct: 3,
+    macroPerPct: 2,
     wastePerDollar: 1,
     spendPerPct: 0.2,
     breakfastRepeat: 1.5,
@@ -52,6 +54,7 @@ function prepare(input: PlannerInput): Prepared {
     if (!(m.dailyCalories >= 500 && m.dailyCalories <= 6000)) {
       throw new PlannerError(`${m.name}'s daily calories must be between 500 and 6,000.`);
     }
+    if (m.goal) validateGoal(m);
   }
   const options: PlannerOptions = {
     ...DEFAULT_OPTIONS,
@@ -79,7 +82,24 @@ function prepare(input: PlannerInput): Prepared {
     }
   }
 
+  // A week of targets: daily x 7 days x the share the plan covers.
+  const week = DAYS * options.calorieCoverage;
+  const daily: Array<DailyTargets | null> = input.members.map((m) =>
+    m.goal ? dailyTargets(m.dailyCalories, m.goal) : null,
+  );
+
   const warnings: string[] = [];
+  input.members.forEach((m, i) => {
+    // Numbers set by hand (or a heavy body weight) can disagree with the calorie target.
+    const t = daily[i];
+    if (!t) return;
+    const share = macroCalories(t) / t.calories;
+    if (share < 0.9 || share > 1.1) {
+      warnings.push(
+        `${m.name}'s protein, carbs and fat add up to ${Math.round(macroCalories(t)).toLocaleString('en-US')} calories, but their calorie target is ${t.calories.toLocaleString('en-US')}.`,
+      );
+    }
+  });
   for (const meal of MEAL_TYPES) {
     if (byMeal[meal].length === 0) {
       throw new PlannerError(
@@ -99,7 +119,11 @@ function prepare(input: PlannerInput): Prepared {
       products: input.products,
       prices: withOwnedProducts(input),
       members: input.members,
-      targets: input.members.map((m) => m.dailyCalories * DAYS * options.calorieCoverage),
+      targets: daily.map((d, i) => (d?.calories ?? input.members[i]!.dailyCalories) * week),
+      dailyTargets: daily,
+      macroTargets: daily.map((d) =>
+        d ? { proteinG: d.proteinG * week, carbsG: d.carbsG * week, fatG: d.fatG * week } : null,
+      ),
       budgetCents: input.budgetCents,
       options,
       avoid: new Set(input.avoidRecipes ?? []),
@@ -108,6 +132,33 @@ function prepare(input: PlannerInput): Prepared {
     excluded,
     warnings,
   };
+}
+
+function validateGoal(m: PlannerInput['members'][number]): void {
+  const g = m.goal!;
+  if (!isGoal(g.goal)) throw new PlannerError(`${m.name}'s goal "${String(g.goal)}" isn't known.`);
+  if (
+    g.bodyWeightLb !== undefined &&
+    !(g.bodyWeightLb >= BODY_WEIGHT_LB.min && g.bodyWeightLb <= BODY_WEIGHT_LB.max)
+  ) {
+    throw new PlannerError(
+      `${m.name}'s body weight must be between ${BODY_WEIGHT_LB.min} and ${BODY_WEIGHT_LB.max} lb.`,
+    );
+  }
+  const o = g.overrides ?? {};
+  if (o.calories !== undefined && !(o.calories >= 500 && o.calories <= 6000)) {
+    throw new PlannerError(`${m.name}'s calorie target must be between 500 and 6,000.`);
+  }
+  for (const [key, label] of [
+    ['proteinG', 'protein'],
+    ['carbsG', 'carbs'],
+    ['fatG', 'fat'],
+  ] as const) {
+    const v = o[key];
+    if (v !== undefined && !(v >= 0 && v <= 1000)) {
+      throw new PlannerError(`${m.name}'s ${label} target must be between 0 and 1,000 g.`);
+    }
+  }
 }
 
 /**
@@ -375,6 +426,15 @@ export function planWeek(input: PlannerInput): PlanResult {
       warnings.push(
         `Meals and snacks cover ${Math.round(share * 100)}% of ${m.name}'s calorie target.`,
       );
+    }
+    // Protein is the macro that matters most for cutting and bulking, so it gets a warning.
+    if (m.targetMacros && m.targetMacros.proteinG > 0) {
+      const protein = m.plannedMacros.proteinG / m.targetMacros.proteinG;
+      if (protein < 0.85) {
+        warnings.push(
+          `Meals and snacks cover ${Math.round(protein * 100)}% of ${m.name}'s protein target.`,
+        );
+      }
     }
   }
 

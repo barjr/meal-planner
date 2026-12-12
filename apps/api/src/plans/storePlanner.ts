@@ -6,6 +6,7 @@ import {
   PlannerError,
   swapOptions as optionsForSlot,
   type HouseholdMember,
+  type Macros,
   type MealType,
   type PlanEvaluation,
   type PlannerInput,
@@ -246,6 +247,12 @@ function namingRecipes<T>(catalog: StoreCatalog, fn: () => T): T {
   }
 }
 
+const roundMacros = (m: Macros): Macros => ({
+  proteinG: Math.round(m.proteinG),
+  carbsG: Math.round(m.carbsG),
+  fatG: Math.round(m.fatG),
+});
+
 /** Shape a plan evaluation for the app: names on meals, list grouped by section. */
 function present(ev: PlanEvaluation, catalog: StoreCatalog) {
   const recipes = new Map(catalog.recipes.map((r) => [r.id, r]));
@@ -260,7 +267,11 @@ function present(ev: PlanEvaluation, catalog: StoreCatalog) {
       ...m,
       plannedCalories: Math.round(m.plannedCalories),
       targetCalories: Math.round(m.targetCalories),
+      plannedMacros: roundMacros(m.plannedMacros),
+      targetMacros: m.targetMacros && roundMacros(m.targetMacros),
     })),
+    macrosPlanned: roundMacros(ev.macrosPlanned),
+    macroError: ev.macroError,
     wasteCents: ev.wasteCents,
     meals: ev.meals.map((m) => ({
       ...m,
