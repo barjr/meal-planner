@@ -1,6 +1,7 @@
 import { ShoppingCart } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
+import { ScrollProgress } from '@/components/ui/scroll-progress';
 import { REPO_URL, nav } from '@/content/site';
 
 export function Navbar() {
@@ -33,6 +34,7 @@ export function Navbar() {
           </Button>
         </div>
       </nav>
+      <ScrollProgress />
     </header>
   );
 }

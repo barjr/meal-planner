@@ -1,6 +1,7 @@
 import Image from 'next/image';
 import { ArrowRight, Play } from 'lucide-react';
 
+import { HeroPhones } from '@/components/site/hero-phones';
 import { Button } from '@/components/ui/button';
 import { REPO_URL } from '@/content/site';
 
@@ -53,33 +54,39 @@ export function Hero() {
           Free for iPhone and Android · No account needed
         </p>
 
-        <div className="animate-fade-up relative mt-16 h-[460px] w-full max-w-[760px] [animation-delay:380ms] sm:h-[600px]">
+        <HeroPhones>
           <PhoneFrame
             src="/screens/shopping.png"
             alt="Shopping list grouped by store section with Kroger prices"
             className="-translate-x-[92%] -rotate-[4deg] max-sm:hidden"
+            motion="phone-back"
           />
           <PhoneFrame
             src="/screens/week.png"
             alt="The week plan with budget left and calories planned"
             className="top-6 -translate-x-1/2 rotate-[3deg] sm:-translate-x-[8%]"
+            motion="phone-front"
             priority
           />
           <FloatingStat
-            className="left-0 top-[150px] border border-border bg-surface"
+            position="left-0 top-[150px]"
+            motion="drift-up"
+            className="border border-border bg-surface"
             label="Budget left this week"
             value="$37.85"
             valueClass="text-primary"
             labelClass="text-muted"
           />
           <FloatingStat
-            className="right-0 top-[330px] bg-ink text-white [animation-delay:-3s]"
+            position="right-0 top-[330px]"
+            motion="drift-down"
+            className="bg-ink text-white [animation-delay:-3s]"
             label="Calories planned"
             value="100% of target"
             valueClass="text-ink-accent"
             labelClass="text-ink-muted"
           />
-        </div>
+        </HeroPhones>
       </div>
       <div
         className="absolute inset-x-0 bottom-0 h-36 bg-gradient-to-b from-transparent to-background"
@@ -93,16 +100,18 @@ function PhoneFrame({
   src,
   alt,
   className,
+  motion,
   priority,
 }: {
   src: string;
   alt: string;
   className?: string;
+  motion: 'phone-back' | 'phone-front';
   priority?: boolean;
 }) {
   return (
     <div
-      className={`absolute left-1/2 w-[230px] rounded-[40px] bg-ink p-2.5 shadow-[0_40px_80px_-24px_rgb(15_31_26/0.45)] sm:w-[270px] sm:rounded-[44px] ${className ?? ''}`}
+      className={`${motion} absolute left-1/2 w-[230px] rounded-[40px] bg-ink p-2.5 shadow-[0_40px_80px_-24px_rgb(15_31_26/0.45)] will-change-transform sm:w-[270px] sm:rounded-[44px] ${className ?? ''}`}
     >
       <Image
         src={src}
@@ -117,12 +126,16 @@ function PhoneFrame({
 }
 
 function FloatingStat({
+  position,
+  motion,
   className,
   label,
   value,
   valueClass,
   labelClass,
 }: {
+  position: string;
+  motion: 'drift-up' | 'drift-down';
   className: string;
   label: string;
   value: string;
@@ -130,12 +143,14 @@ function FloatingStat({
   labelClass: string;
 }) {
   return (
-    <div
-      className={`animate-float absolute hidden rounded-2xl px-4 py-3.5 text-left shadow-[0_16px_40px_-16px_rgb(0_0_0/0.25)] md:block ${className}`}
-    >
-      <div className={`text-xs font-medium ${labelClass}`}>{label}</div>
-      <div className={`font-display text-2xl font-extrabold tabular-nums ${valueClass}`}>
-        {value}
+    <div className={`${motion} absolute hidden md:block ${position}`}>
+      <div
+        className={`animate-float rounded-2xl px-4 py-3.5 text-left shadow-[0_16px_40px_-16px_rgb(0_0_0/0.25)] ${className}`}
+      >
+        <div className={`text-xs font-medium ${labelClass}`}>{label}</div>
+        <div className={`font-display text-2xl font-extrabold tabular-nums ${valueClass}`}>
+          {value}
+        </div>
       </div>
     </div>
   );
