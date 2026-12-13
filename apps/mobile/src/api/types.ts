@@ -1,4 +1,13 @@
-import type { DietTag, MealType, StoreSection, UnitPrice } from '@meal-planner/core';
+import type {
+  DailyTargets,
+  DietTag,
+  Goal,
+  Macros,
+  MealType,
+  MemberGoal,
+  StoreSection,
+  UnitPrice,
+} from '@meal-planner/core';
 
 /** Response shapes of the meal planner API. Kept in one place so screens stay simple. */
 
@@ -11,8 +20,11 @@ export interface Store {
 
 export interface Member {
   name: string;
+  /** Maintenance calories; a goal adjusts them. */
   dailyCalories: number;
   restrictions: DietTag[];
+  /** Optional; without one the person is planned for calories only. */
+  goal?: MemberGoal;
 }
 
 export interface Selection {
@@ -65,7 +77,16 @@ export interface Plan {
     snacksPerDay: number;
     plannedCalories: number;
     targetCalories: number;
+    /** The rest are missing from plans saved before goals existed. */
+    goal?: Goal | null;
+    dailyTargets?: DailyTargets | null;
+    /** Weekly grams planned for this person. */
+    plannedMacros?: Macros;
+    /** Weekly grams to aim for, or null without a goal. */
+    targetMacros?: Macros | null;
   }>;
+  macrosPlanned?: Macros;
+  macroError?: number | null;
   wasteCents: number;
   meals: Meal[];
   shoppingList: {
@@ -98,6 +119,9 @@ export interface SwapOption {
   budgetLeftCents: number;
   overBudget: boolean;
   caloriesPlanned: number;
+  /** Household protein for the week, in grams. Missing from older API versions. */
+  proteinPlanned?: number;
+  macroError?: number | null;
   scoreDelta: number;
   isCurrent: boolean;
 }

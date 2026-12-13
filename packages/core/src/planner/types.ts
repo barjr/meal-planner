@@ -196,6 +196,10 @@ export interface SwapOption {
   /** Flagged, not hidden: choosing it would push the plan over budget. */
   overBudget: boolean;
   caloriesPlanned: number;
+  /** Grams of protein planned for the household this week, rounded. */
+  proteinPlanned: number;
+  /** The plan's macro error with this recipe (see PlanEvaluation.macroError). */
+  macroError: number | null;
   /** Change in plan score; negative is better. */
   scoreDelta: number;
   isCurrent: boolean;

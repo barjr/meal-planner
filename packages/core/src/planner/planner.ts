@@ -489,6 +489,8 @@ export function swapOptions(
         budgetLeftCents: ev.budgetLeftCents,
         overBudget: !ev.withinBudget,
         caloriesPlanned: ev.caloriesPlanned,
+        proteinPlanned: Math.round(ev.macrosPlanned.proteinG),
+        macroError: ev.macroError,
         scoreDelta: ev.score - base.score,
         isCurrent: id === current,
       };

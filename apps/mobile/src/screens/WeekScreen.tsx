@@ -1,14 +1,16 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { formatCents, MEAL_TYPES, type MealType } from '@meal-planner/core';
+import { formatCents, isGoal, MEAL_TYPES, type MealType } from '@meal-planner/core';
 import { useRouter } from 'expo-router';
 import { useState, type ComponentProps } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { Meal, Selection } from '../api/types';
 import { confirmDestructive } from '../components/confirm';
+import { MacroProgress } from '../components/MacroProgress';
 import { TotalsBar } from '../components/TotalsBar';
 import { Badge, Banner, Button, Card, EmptyState } from '../components/ui';
 import { isProfileComplete, useApp } from '../state/AppState';
 import { spoonacularIdOf } from '../state/discoverPlan';
+import { GOAL_LABELS } from '../state/goals';
 import { colors, DAY_FULL_NAMES, DAY_NAMES, fonts, radius, space, text } from '../theme';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
@@ -323,11 +325,22 @@ export function WeekScreen() {
         <Card>
           <Text style={text.overline}>Who's eating this week</Text>
           {plan.members.map((m) => (
-            <Text key={m.name} style={text.muted}>
-              {m.name}: {snackCount(m.snacksPerDay)} · {m.plannedCalories.toLocaleString('en-US')}{' '}
-              of {m.targetCalories.toLocaleString('en-US')} cal
-            </Text>
+            <View key={m.name}>
+              <Text style={text.muted}>
+                {m.name}
+                {m.goal && isGoal(m.goal) ? ` (${GOAL_LABELS[m.goal].toLowerCase()})` : ''}:{' '}
+                {snackCount(m.snacksPerDay)} · {m.plannedCalories.toLocaleString('en-US')} of{' '}
+                {m.targetCalories.toLocaleString('en-US')} cal
+              </Text>
+              <MacroProgress member={m} />
+            </View>
           ))}
+          {plan.members.some((m) => m.targetMacros) && (
+            <Text style={styles.macroNote}>
+              Macros are grams a day against each goal. Plans cover about 90% of the day, leaving
+              room for drinks and extras.
+            </Text>
+          )}
         </Card>
 
         <Button label="Plan a new week" variant="secondary" onPress={confirmNewWeek} busy={busy} />
@@ -337,6 +350,7 @@ export function WeekScreen() {
 }
 
 const styles = StyleSheet.create({
+  macroNote: { fontFamily: fonts.regular, fontSize: 12, color: colors.subtle },
   page: { paddingHorizontal: space.lg, paddingTop: space.sm, gap: space.lg },
   days: { flexDirection: 'row', gap: 6 },
   day: {
