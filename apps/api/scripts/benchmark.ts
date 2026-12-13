@@ -9,15 +9,23 @@
  */
 import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { planWeek, type PlanResult } from '@meal-planner/core';
+import { GOALS, planWeek, type Goal, type PlanResult } from '@meal-planner/core';
 import { seedProducts, seedRecipes } from '../src/seed-data';
-import { createScenarioGenerator, mean, OWNED_STAPLES, pct, type Scenario } from './lib/scenarios';
+import {
+  createGoalAssigner,
+  createScenarioGenerator,
+  mean,
+  OWNED_STAPLES,
+  pct,
+  type Scenario,
+} from './lib/scenarios';
 
 const COUNT = Number(process.argv[2] ?? 300);
 
 const products = new Map(seedProducts.map((p) => [p.id, p]));
 const prices = new Map(seedProducts.map((p) => [p.id, p.mockPriceCents]));
 const scenario = createScenarioGenerator();
+const assignGoals = createGoalAssigner();
 
 interface Row {
   s: Scenario;
@@ -70,6 +78,92 @@ function metrics(results: PlanResult[], scenarios: Scenario[]) {
   };
 }
 
+type MacroKey = 'proteinG' | 'carbsG' | 'fatG';
+const MACROS: Array<[MacroKey, string]> = [
+  ['proteinG', 'Protein'],
+  ['carbsG', 'Carbs'],
+  ['fatG', 'Fat'],
+];
+
+/** Everyone with a goal across a set of plans, optionally only those on one goal. */
+const goalMembers = (results: PlanResult[], goal?: Goal) =>
+  results.flatMap((r) =>
+    r.evaluation.members.filter((m) => m.targetMacros && (!goal || m.goal === goal)),
+  );
+
+/** 1 − |planned − target| / target for one macro, averaged over people with a goal. */
+const macroAccuracy = (results: PlanResult[], key: MacroKey, goal?: Goal) =>
+  mean(
+    goalMembers(results, goal).map(
+      (m) => 1 - Math.abs(m.plannedMacros[key] / m.targetMacros![key] - 1),
+    ),
+  );
+
+/** Planned / target for one macro, averaged: shows whether misses are over or under. */
+const macroShare = (results: PlanResult[], key: MacroKey, goal: Goal) =>
+  mean(goalMembers(results, goal).map((m) => m.plannedMacros[key] / m.targetMacros![key]));
+
+function goalSection(scenarios: Scenario[], off: PlanResult[], on: PlanResult[]): string[] {
+  const lines: string[] = [];
+  const people = goalMembers(on).length;
+  const withWeight = scenarios.flatMap((s) => s.members).filter((m) => m.goal?.bodyWeightLb);
+  lines.push(
+    '## Households with goals',
+    '',
+    `The same ${scenarios.length} households, now with a goal per person: adults are split evenly`,
+    'between maintenance, cutting and bulking, and half of them give a body weight (120–240 lb), so',
+    'protein is set per pound; children stay on maintenance. That is',
+    `${people} people, ${withWeight.length} with a body weight. Each household is planned twice: once`,
+    'ignoring macros (macro weight 0, calories still follow the goal) and once aiming for them.',
+    '',
+    '| Metric | Calories only | With macro targets |',
+    '| --- | --- | --- |',
+  );
+  const within = (rs: PlanResult[]) => mean(rs.map((r) => (r.evaluation.withinBudget ? 1 : 0)));
+  const cal = (rs: PlanResult[]) => mean(rs.map((r) => 1 - r.evaluation.calorieError));
+  // Per person, like the per-macro rows: 1 − the mean miss of protein, carbs and fat.
+  const macro = (rs: PlanResult[]) => mean(MACROS.map(([key]) => macroAccuracy(rs, key)));
+  const proteinWithin15 = (rs: PlanResult[]) =>
+    mean(
+      goalMembers(rs).map((m) =>
+        Math.abs(m.plannedMacros.proteinG / m.targetMacros!.proteinG - 1) <= 0.15 ? 1 : 0,
+      ),
+    );
+  const ms = (rs: PlanResult[]) =>
+    [...rs.map((r) => r.stats.elapsedMs)].sort((a, b) => a - b)[Math.floor(rs.length / 2)];
+  lines.push(`| Plans within budget | ${pct(within(off))} | ${pct(within(on))} |`);
+  lines.push(`| Average calorie accuracy | ${pct(cal(off))} | ${pct(cal(on))} |`);
+  lines.push(`| Average macro accuracy | ${pct(macro(off))} | ${pct(macro(on))} |`);
+  for (const [key, label] of MACROS) {
+    lines.push(
+      `| ${label} accuracy | ${pct(macroAccuracy(off, key))} | ${pct(macroAccuracy(on, key))} |`,
+    );
+  }
+  lines.push(
+    `| People within 15% of their protein target | ${pct(proteinWithin15(off))} | ${pct(proteinWithin15(on))} |`,
+  );
+  lines.push(`| Planning time, median | ${ms(off)} ms | ${ms(on)} ms |`);
+  lines.push('');
+
+  lines.push(
+    '### Planned as a share of target, by goal (with macro targets)',
+    '',
+    'Over 100% means more than the target. Shows which way the misses go.',
+    '',
+    '| Goal | People | Protein | Carbs | Fat |',
+    '| --- | --- | --- | --- | --- |',
+  );
+  for (const goal of GOALS) {
+    const n = goalMembers(on, goal).length;
+    if (!n) continue;
+    lines.push(
+      `| ${goal} | ${n} | ${MACROS.map(([k]) => pct(macroShare(on, k, goal), 0)).join(' | ')} |`,
+    );
+  }
+  lines.push('');
+  return lines;
+}
+
 async function main() {
   const rows: Row[] = [];
   for (let i = 0; i < COUNT; i++) {
@@ -87,6 +181,26 @@ async function main() {
     rows.push({ s, greedy, full });
     if ((i + 1) % 25 === 0) console.info(`${i + 1}/${COUNT}`);
   }
+
+  // The same households again, with goals.
+  const goalScenarios = rows.map((r) => assignGoals(r.s));
+  const caloriesOnly: PlanResult[] = [];
+  const withMacros: PlanResult[] = [];
+  goalScenarios.forEach((s, i) => {
+    const input = {
+      budgetCents: s.budgetCents,
+      members: s.members,
+      recipes: seedRecipes,
+      products,
+      prices,
+      ownedStaples: OWNED_STAPLES,
+    };
+    caloriesOnly.push(
+      planWeek({ ...input, options: { seed: i + 1, weights: { macroPerPct: 0 } } }),
+    );
+    withMacros.push(planWeek({ ...input, options: { seed: i + 1 } }));
+    if ((i + 1) % 25 === 0) console.info(`goals ${i + 1}/${COUNT}`);
+  });
 
   const bands: Array<[string, (s: Scenario) => boolean]> = [
     ['All households', () => true],
@@ -152,6 +266,8 @@ async function main() {
     lines.push('');
   }
 
+  lines.push(...goalSection(goalScenarios, caloriesOnly, withMacros));
+
   lines.push(
     '## How to read this',
     '',
@@ -160,6 +276,11 @@ async function main() {
     '  to their own target. Children whose target is below what three meals provide land over it.',
     '- **Under budget** is (budget − cost) / budget. The planner trades leftover budget for variety and',
     '  less waste, so a high number is not the goal on its own.',
+    '- **Macro accuracy** is 1 − |planned − target| / target for protein, carbs and fat, averaged',
+    '  over the three and over people with a goal. Meals are shared, so the household gets the same',
+    '  breakfast, lunch and dinner; only snack servings differ per person.',
+    '- **Planning times** depend on the machine running the benchmark; compare them within one',
+    '  run, not across runs.',
     '- **Waste** counts only perishable food left in opened packages; leftover rice or canned goods',
     '  carry over to next week.',
     '',

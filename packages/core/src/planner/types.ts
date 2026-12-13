@@ -1,13 +1,27 @@
 import type { ShoppingList } from '../cost';
 import type { DietTag } from '../diet';
+import type { DailyTargets, Goal, MemberGoal } from '../goals';
 import type { Cents, MealType, Product, Recipe } from '../types';
 
 export const DAYS = 7;
 
 export interface HouseholdMember {
   name: string;
+  /** Maintenance calories: what this person eats a day to hold their weight. */
   dailyCalories: number;
   restrictions: readonly DietTag[];
+  /**
+   * Optional goal. With one, the calorie target follows the goal and the planner also
+   * aims for protein, carbs and fat. Without one, it plans for calories only, as before.
+   */
+  goal?: MemberGoal;
+}
+
+/** Grams of each macronutrient. */
+export interface Macros {
+  proteinG: number;
+  carbsG: number;
+  fatG: number;
 }
 
 /**
@@ -33,6 +47,11 @@ export interface ScoreWeights {
   overBudgetPerDollar: number;
   /** Points per percentage point of calorie error. */
   caloriePerPct: number;
+  /**
+   * Points per percentage point of macro error (protein, carbs and fat averaged), for
+   * people with a goal. Lower than calories, since calories are the primary target.
+   */
+  macroPerPct: number;
   /** Points per dollar of food bought but not used (partial packages). */
   wastePerDollar: number;
   /** Points per percentage point of the budget spent. Prefers cheaper plans when all else is equal. */
@@ -117,6 +136,14 @@ export interface MemberCalories {
   snacksPerDay: number;
   plannedCalories: number;
   targetCalories: number;
+  /** Their goal, or null when they plan for calories only. */
+  goal: Goal | null;
+  /** Their daily targets from the goal (before calorie coverage), or null without a goal. */
+  dailyTargets: DailyTargets | null;
+  /** Grams of protein, carbs and fat planned for the week. */
+  plannedMacros: Macros;
+  /** Weekly macro targets (daily x 7 x coverage), or null without a goal. */
+  targetMacros: Macros | null;
 }
 
 export interface PlanEvaluation {
@@ -129,6 +156,13 @@ export interface PlanEvaluation {
   calorieTarget: number;
   /** |planned - target| / target, summed over people. 0 is perfect. */
   calorieError: number;
+  /** Macros planned for the whole household this week. */
+  macrosPlanned: Macros;
+  /**
+   * Mean relative error of protein, carbs and fat, averaged over people with a goal.
+   * 0 is perfect; null when nobody in the household has a goal.
+   */
+  macroError: number | null;
   /**
    * Value of perishable food bought but not used (partial bags of spinach, the rest
    * of a loaf). Shelf-stable leftovers carry over to next week, so they don't count.
