@@ -213,6 +213,14 @@ describeDb('API (integration)', () => {
         ['excluded', 'plan', 'selection', 'stats', 'warnings'].sort(),
       );
       expect(res.body.plan.meals).toHaveLength(28);
+      const meal = res.body.plan.meals[0];
+      expect(meal.nutritionPerServing.calories).toBe(meal.caloriesPerServing);
+      expect(Object.keys(meal.nutritionPerServing).sort()).toEqual([
+        'calories',
+        'carbsG',
+        'fatG',
+        'proteinG',
+      ]);
       expect(res.body.plan.withinBudget).toBe(true);
       expect(res.body.plan.shoppingList.sections.length).toBeGreaterThan(0);
     });
