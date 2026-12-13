@@ -47,6 +47,12 @@ export default function TabsLayout() {
         <Trigger.Icon {...tabIcon('calendar', 'calendar', 'calendar-outline', 'calendar')} />
         <Trigger.Label>This week</Trigger.Label>
       </Trigger>
+      <Trigger name="today">
+        <Trigger.Icon
+          {...tabIcon('fork.knife', 'fork.knife', 'restaurant-outline', 'restaurant')}
+        />
+        <Trigger.Label>Today</Trigger.Label>
+      </Trigger>
       <Trigger name="shopping">
         <Trigger.Icon {...tabIcon('cart', 'cart.fill', 'cart-outline', 'cart')} />
         <Trigger.Label>Shopping list</Trigger.Label>
